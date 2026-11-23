@@ -35,6 +35,7 @@
   import { games as gamesStore } from "../stores/games";
   import { Button, IconButton, Badge } from "./ui";
   import PortReviews from "./PortReviews.svelte";
+  import PortComments from "./PortComments.svelte";
   import { androidPackageOf } from "../services/androidApk";
   import { optionLabel, reportsLine } from "../services/reviewsApi";
   import GameDetails from "./GameDetails.svelte";
@@ -608,6 +609,11 @@
         <div class="pt-6 border-t border-rule">
           {#key port.id}
             <PortReviews {port} platform={currentPlatform} canReview={isInstalled} installedVersion={installedInfo?.version ?? null} />
+          {/key}
+        </div>
+        <div class="pt-6 border-t border-rule">
+          {#key port.id}
+            <PortComments {port} platform={currentPlatform} />
           {/key}
         </div>
       </div>

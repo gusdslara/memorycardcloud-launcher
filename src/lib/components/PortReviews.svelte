@@ -26,6 +26,7 @@
     type ReviewPage,
   } from "../services/reviewsApi";
   import { Badge, Button, Skeleton } from "./ui";
+  import PortChipsets from "./PortChipsets.svelte";
 
   export let port: PortItem;
   export let platform: SupportedPlatform;
@@ -184,6 +185,10 @@
         {#each sourceCredits(s) as c, i}{i ? " · " : " "}{#if c.url}<a class="underline decoration-dotted hover:text-ink-2" href={c.url} target="_blank" rel="noopener noreferrer">{c.name}</a>{:else}{c.name}{/if} {c.count}{/each}
       </p>
     {/if}
+  {/if}
+
+  {#if tab === "android" || tab === "ios"}
+    <PortChipsets portId={port.id} platform={tab} />
   {/if}
 
   {#if externalRatingLines(port).length}
