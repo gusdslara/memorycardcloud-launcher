@@ -23,6 +23,7 @@
   import Smartphone from "lucide-svelte/icons/smartphone";
   import Award from "lucide-svelte/icons/award";
   import ExternalLink from "lucide-svelte/icons/external-link";
+  import PortChipsets from "./PortChipsets.svelte";
 
   /** `options`: todas as versões do jogo, para o total somado (o port desta página primeiro). */
   let { port, options = [] }: { port: PortItem; options?: PortItem[] } = $props();
@@ -128,6 +129,9 @@
       {/each}
     </ul>
   {/if}
+  {#if tab === "android" || tab === "ios"}
+    <PortChipsets portId={port.id} platform={tab} />
+  {/if}
   {#if gameTotal}
     <p class="src muted">Somando as {options.length} versões do jogo: {cardLine(gameTotal)}.</p>
   {/if}
@@ -143,7 +147,7 @@
     </ul>
   {/if}
   <p class="fine">
-    Para avaliar, instale pelo app MemoryCard: ele preenche o hardware do seu aparelho. Os dados são abertos:
+    Para avaliar com nota, instale pelo app MemoryCard: ele preenche o hardware do seu aparelho. Para só contar como rodou, use os comentários abaixo. Os dados são abertos:
     <a href="/dados/">API pública e exportação</a>.
   </p>
 </section>

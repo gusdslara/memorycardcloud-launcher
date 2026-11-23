@@ -11,16 +11,20 @@
   import AdminSection from "$lib/components/AdminSection.svelte";
   import AdminPortSubmissions from "$lib/components/AdminPortSubmissions.svelte";
   import AdminScrapeBots from "$lib/components/AdminScrapeBots.svelte";
+  import AdminPortHunter from "$lib/components/AdminPortHunter.svelte";
+  import AdminComments from "$lib/components/AdminComments.svelte";
   import ConfirmHost from "$lib/components/ConfirmHost.svelte";
   import { confirmDialog } from "$lib/confirm";
 
-  type AdminTab = "usuarios" | "roms" | "jogos" | "app" | "ports" | "robos";
+  type AdminTab = "usuarios" | "roms" | "jogos" | "app" | "ports" | "cacador" | "comentarios" | "robos";
   const TABS: { id: AdminTab; label: string }[] = [
     { id: "usuarios", label: "Usuários" },
     { id: "roms", label: "Biblioteca de ROMs" },
     { id: "jogos", label: "Jogos nativos" },
     { id: "app", label: "Builds do app" },
     { id: "ports", label: "Ports da comunidade" },
+    { id: "cacador", label: "Caçador de ports" },
+    { id: "comentarios", label: "Comentários" },
     { id: "robos", label: "Robôs de capas" },
   ];
   let adminTab = $state<AdminTab>("usuarios");
@@ -185,7 +189,11 @@
       <p class="muted lead">Instaladores do MemoryCard. A página /baixar e o atualizador automático usam sempre a build mais nova de cada sistema.</p>
     {:else if adminTab === "ports"}
       <p class="muted lead">Ports e recomps enviados pelos jogadores no app. Aprovados entram no catálogo de todo mundo; recusados mostram o motivo ao autor.</p>
-    {:else if adminTab === "robos"}
+    {:else if adminTab === "cacador"}
+    <AdminPortHunter />
+  {:else if adminTab === "comentarios"}
+    <AdminComments />
+  {:else if adminTab === "robos"}
       <p class="muted lead">Robôs que buscam capas, logos e novos ports: o que falta, o que cada fonte respondeu e quando rodaram. Dá para raspar de novo um jogo ou rodar tudo.</p>
     {:else}
       <p class="muted lead">

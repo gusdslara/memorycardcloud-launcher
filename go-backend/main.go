@@ -47,6 +47,8 @@ func main() {
 		&models.PortReview{},
 		&models.ReviewImportState{},
 		&models.PortSubmission{},
+		&models.PortCandidate{},
+		&models.PortComment{},
 	)
 	database.SeedAdmin()
 	handlers.SeedDefaultPlans()
@@ -58,6 +60,8 @@ func main() {
 
 	// Player reviews: import public reports from RecompLauncher (REVIEWS_IMPORT=false disables)
 	handlers.StartReviewImporter(context.Background())
+	// Port hunter: searches GitHub for new ports/recomps with real binaries (PORT_HUNT=false disables the schedule)
+	handlers.StartPortHunter(context.Background())
 
 	app := fiber.New(fiber.Config{
 		BodyLimit: 500 * 1024 * 1024, // 500MB
@@ -179,6 +183,7 @@ func main() {
 	adminGroup.Post("/ports/submissions/:id/approve", handlers.AdminApprovePortSubmission)
 	adminGroup.Post("/ports/submissions/:id/reject", handlers.AdminRejectPortSubmission)
 	adminGroup.Delete("/ports/submissions/:id", handlers.AdminDeletePortSubmission)
+	handlers.MountPortHunter(adminGroup)
 
 	adminGroup.Get("/users", handlers.AdminListUsers)
 	adminGroup.Get("/users/stats", handlers.AdminUsersStats)
@@ -220,6 +225,15 @@ func main() {
 	app.Get("/api/reviews/summary", handlers.GetReviewSummaries)
 	app.Post("/api/reviews", handlers.AuthMiddleware(), handlers.CreateReview)
 	app.Delete("/api/reviews/:id", handlers.AuthMiddleware(), handlers.DeleteReview)
+	// Reports per chipset (mobile) and where reports are still missing
+	app.Get("/api/reviews/chipsets", handlers.GetReviewChipsets)
+	app.Get("/api/reviews/coverage", handlers.GetReviewCoverage)
+
+	// Open comments of each port: anyone writes (visitors with a nickname), the superadmin moderates
+	app.Get("/api/comments", handlers.GetComments)
+	app.Post("/api/comments", handlers.CreateComment)
+	app.Delete("/api/comments/:id", handlers.AuthMiddleware(), handlers.DeleteComment)
+	adminGroup.Get("/comments", handlers.AdminListComments)
 
 	// Open data: ports + reviews for anyone (CORS "*"), documented in docs/API_PUBLICA.md and /dados
 	app.Get("/api/public", handlers.PublicIndex)

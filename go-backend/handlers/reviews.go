@@ -269,6 +269,7 @@ func invalidateReviewSummaries() {
 	reviewSummaryCache.bySource = nil
 	reviewSummaryCache.Unlock()
 	invalidatePublicSummaries()
+	invalidateReviewCoverage()
 }
 
 // GetReviewSummaries: GET /api/reviews/summary[?source=memorycard] (public). Every port with ≥1 review.

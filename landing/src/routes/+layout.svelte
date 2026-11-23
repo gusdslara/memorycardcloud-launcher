@@ -109,6 +109,7 @@
       <a href="/ports/">Ports</a>
       <a href="/web-ports/">Web Ports</a>
       <a href="/emuladores/">Emuladores</a>
+      <a href="/chipsets/">Compatibilidade por chipset</a>
       <a href="/baixar/">Baixar o app</a>
     </nav>
     <nav aria-label="Conta" class="stack-sm">

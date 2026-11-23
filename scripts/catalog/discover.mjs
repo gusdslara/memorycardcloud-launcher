@@ -246,6 +246,12 @@ const SEARCHES = [
   "ps2 recomp in:description", "ps2 recompiled in:description", "ps2 android port in:description", "ps1 recomp in:description",
   "psx recompiled in:description", "playstation recompiled android in:description",
   "n64 recomp android in:description", "n64 recompiled android in:description", "n64recomp android in:readme",
+  // frases que os recomps de Android novos usam (as mesmas buscas prontas do robô caçador do servidor,
+  // go-backend/handlers/port_hunter.go): "for Android arm64", "natively on Android", espanhol/português
+  "\"for android arm64\" in:description", "\"natively on android\" in:description", "\"android (arm64)\" in:description",
+  "android arm64 recompilation in:description", "\"nativamente no android\" in:description", "recompilación android in:description",
+  "recompilação android in:description", "xbox 360 android in:description", "\"bring your own\" android apk in:description",
+  "\"for android\" apk releases game in:description", "switch natively android in:description", "nxnative android in:description",
 ];
 
 /** Ports que rodam no navegador: estas buscas guardam também o site (homepage) onde se joga. */
@@ -302,6 +308,21 @@ const SEARCH_GAME_FOR_REPO = Object.fromEntries(
     "mabencs/Dragon-Age-Origins-Recomp-Android-Duo": "Dragon Age: Origins",
     "ismaelbarbosadossantos100-hub/pes2013-android": "Pro Evolution Soccer 2013",
     "officialmelon/bo2-recompiled": "Call of Duty: Black Ops II",
+    // nov/2026: recomps com APK que a descrição não deixa o extrator achar o título
+    "Lazaer-YZY/ds2-sotfs-recomp": "Dark Souls II: Scholar of the First Sin",
+    "tinsarfal/GDroid": "Garry's Mod",
+    "Dr3amyBerry/callofrecomp": "Call of Duty",
+    "EddyGameDev/bioshock1-native-recomp": "BioShock",
+    "dfdx047/DragonBlast": "Dragon Ball: Raging Blast 2",
+    "dfdx047/Zandatsu": "Metal Gear Rising: Revengeance",
+    "mamcjr/BOTWRecompAndroid": "The Legend of Zelda: Breath of the Wild",
+    "hardsilinder/FableDroid": "Fable II",
+    "Buku313/Skate3-Mobile": "Skate 3",
+    "RanggaCasper/MostWanted-Android": "Need for Speed: Most Wanted",
+    "ttom795/Oblivion_Android": "The Elder Scrolls IV: Oblivion",
+    "Desm0nt/doom-port": "DOOM (2016)",
+    "Desm0nt/diablo3-port": "Diablo III",
+    "bhuiyah/ff7-recomp-android": "Final Fantasy VII",
   }).map(([k, v]) => [k.toLowerCase(), v]),
 );
 async function search() {

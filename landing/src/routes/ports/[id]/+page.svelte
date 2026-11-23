@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import PortReviews from "$lib/components/PortReviews.svelte";
+  import PortComments from "$lib/components/PortComments.svelte";
   import { optionLabel, reportsLine } from "$shared/services/reviewsApi.ts";
   import ItemArt from "$shared/components/ItemArt.svelte";
   import type { SupportedPlatform } from "$shared/types/ports";
@@ -121,6 +122,7 @@
       </section>
 
       <PortReviews {port} {options} />
+      <PortComments portId={port.id} portName={port.name} />
       <SubscribeCallout context="port" game={port.projectName} />
     </div>
   </div>
