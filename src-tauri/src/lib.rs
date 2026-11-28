@@ -438,6 +438,14 @@ struct HardwareInfo {
     os: String,
 }
 
+#[cfg(target_os = "ios")]
+#[tauri::command]
+fn get_hardware_info_cmd() -> HardwareInfo {
+    // sysinfo não compila para iOS; o front-end completa com o que o WebView informa.
+    HardwareInfo { cpu: String::new(), cores: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0), ram_gb: 0, os: "iOS".into() }
+}
+
+#[cfg(not(target_os = "ios"))]
 #[tauri::command]
 fn get_hardware_info_cmd() -> HardwareInfo {
     use sysinfo::{CpuRefreshKind, MemoryRefreshKind, RefreshKind, System};
