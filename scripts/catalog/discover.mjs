@@ -14,6 +14,7 @@
  *   - awesome-decomp-games (SubmitGame, data/games.json): ~2.800 projetos já com console, tipo, estrelas e
  *     última release; agrega SamidyFR, CharlotteCross1998, decomp.dev, recompiledgames.com, recomp.fyi,
  *     portsdr.com, unbaked.games e Quiver. Entram só os que têm release (tool/browser/disassembly ficam de fora).
+ *   - Greates-Games-Decompilations-List (Carter54git): Markdown com ~4.500 decomps/recomps/ports por plataforma.
  *   - sp00nznet/recomp-launcher (catalog.json).
  *   - awesome-switch-recomp (AIshihzong, CC0): tabelas por aparelho com projeto, estrelas, jogo e status
  *     dos recomps de Switch/Switch 2 (ex.: Donkey Kong Bananza, Tears of the Kingdom, Mario Kart World).
@@ -435,6 +436,54 @@ async function awesomeDecompGames() {
   console.log(`✔ awesome-decomp-games: ${n} projetos com release (de ${j?.games?.length ?? 0})`);
 }
 
+// ------------------------------------------------------------------ Greates-Games-Decompilations-List (Carter54git)
+/**
+ * Lista em Markdown (~4.500 projetos, atualizada quase todo dia), por plataforma de origem:
+ *   "## Game Boy Advance" e depois "- **Jogo (projeto)** — [dono/repo](url) — *Static recompilation.*"
+ * Entra todo repositório do GitHub; build-ports.mjs só publica os que têm binário na release.
+ */
+/**
+ * "Sonic the Hedgehog (2006) (MarathonRecomp)" → "Sonic the Hedgehog (2006)": tira só o ÚLTIMO parêntese (nome do
+ * projeto ou região) e nunca um ano, que separa jogos diferentes (Sonic '06 × Sonic 1).
+ */
+function carterGame(title) {
+  const m = /^(.*\S)\s*\(([^()]*)\)\s*$/.exec(title);
+  if (!m || /^(19|20)\d\d$/.test(m[2].trim())) return title.trim();
+  return m[1].trim();
+}
+const CARTER_SKIP_SECTIONS = /^(contents|how to read|system software and emulators)/i;
+async function greatestDecompList() {
+  const p = path.join(cacheDir, "greatest-decomp-list.md");
+  let md = existsSync(p) ? readFileSync(p, "utf8") : "";
+  if (!OFFLINE) {
+    const r = await get("https://raw.githubusercontent.com/Carter54git/Greates-Games-Decompilations-List/HEAD/README.md");
+    if (r.status === 200) writeFileSync(p, (md = r.body));
+  }
+  let section = null, tag = "other", n = 0;
+  for (const line of md.split("\n")) {
+    const h = /^##\s+(.+?)\s*$/.exec(line);
+    if (h) {
+      section = CARTER_SKIP_SECTIONS.test(h[1]) ? null : h[1];
+      tag = section ? consoleTag(section) : "other";
+      continue;
+    }
+    if (!section) continue;
+    const m = /^- \*\*(.+?)\*\* — \[[^\]]*\]\((https:\/\/github\.com\/[^)\s]+)\)(?: — \*(.*?)\*)?/.exec(line);
+    if (!m) continue;
+    const [, title, url, note = ""] = m;
+    if (/\/(tree|blob)\//.test(url)) continue; // pasta dentro de um repositório-coleção de disassemblies
+    const repo = ghRepo(url);
+    if (!repo) continue;
+    const game = carterGame(decode(title));
+    const kind = /recompil/i.test(note) ? "recomp" : /disassembly|decompil/i.test(note) ? "decomp" : /port|reimplementation/i.test(note) ? "port" : undefined;
+    // "Source ports" e "Open-source reimplementations" dizem a plataforma na nota: "Source port, PC / DOS."
+    const lineTag = /source ports|reimplementations/i.test(section) ? consoleTag(note.split(/[.,]/)[1] ?? "") : tag;
+    add({ repo, game, tags: [lineTag], source: "greatest-decomp-list", kind });
+    n++;
+  }
+  console.log(`✔ Greates-Games-Decompilations-List: ${n} links`);
+}
+
 // ------------------------------------------------------------------ sp00nznet/recomp-launcher (catalog.json)
 async function sp00nznet() {
   const p = path.join(cacheDir, "sp00nznet-catalog.json");
@@ -563,6 +612,7 @@ await osgameclones();
 await sp00nznet();
 await awesomeSwitchRecomp();
 await awesomeDecompGames();
+await greatestDecompList();
 await awesome();
 await search();
 await webPorts();
