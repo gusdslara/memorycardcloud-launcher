@@ -206,7 +206,8 @@ jobs:
         run: |
           set -o pipefail
           proj=$(ls -d src-tauri/gen/apple/*.xcodeproj | head -1)
-          perl -0pi -e 's/shellScript = "[^"]*xcode-script[^"]*";/shellScript = "echo Using prebuilt libapp.a";/g' "$proj/project.pbxproj"
+          perl -0pi -e 's/shellScript = "(?:[^"\\]|\\.)*xcode-script(?:[^"\\]|\\.)*";/shellScript = "echo Using prebuilt libapp.a";/g' "$proj/project.pbxproj"
+          grep -n "shellScript" "$proj/project.pbxproj"
           grep -c "Using prebuilt libapp.a" "$proj/project.pbxproj"
           scheme=$(xcodebuild -list -project "$proj" | awk '/Schemes:/{f=1;next} f&&NF{print $1; exit}')
           echo "project=$proj scheme=$scheme"
