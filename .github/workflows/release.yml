@@ -118,11 +118,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
-      - name: Android NDK
+      - name: Android NDK (SDK is preinstalled on the runner)
         run: |
-          sdkmanager --install "ndk;28.2.13676358" "platforms;android-35" "build-tools;35.0.0"
-          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
@@ -192,16 +191,30 @@ jobs:
       - run: npm run build
       - name: Generate Xcode project
         run: npx tauri ios init --ci
+      # `tauri ios build` always signs, and the Xcode "Build Rust Code" phase only works while that
+      # command is running. So: build the Rust static library with cargo, drop it where the Xcode
+      # project expects it, neutralise that phase and build the app with signing disabled.
+      - name: Build Rust library for iOS
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "14.0"
+        run: |
+          cd src-tauri
+          cargo build --release --locked --lib --target aarch64-apple-ios --features tauri/custom-protocol
+          mkdir -p gen/apple/Externals/arm64/release
+          cp target/aarch64-apple-ios/release/libmemorycardcloud_launcher_lib.a gen/apple/Externals/arm64/release/libapp.a
       - name: Build unsigned app
         run: |
           set -o pipefail
           proj=$(ls -d src-tauri/gen/apple/*.xcodeproj | head -1)
+          perl -0pi -e 's/shellScript = "[^"]*xcode-script[^"]*";/shellScript = "echo Using prebuilt libapp.a";/g' "$proj/project.pbxproj"
+          grep -c "Using prebuilt libapp.a" "$proj/project.pbxproj"
           scheme=$(xcodebuild -list -project "$proj" | awk '/Schemes:/{f=1;next} f&&NF{print $1; exit}')
           echo "project=$proj scheme=$scheme"
           xcodebuild -project "$proj" -scheme "$scheme" -configuration release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tail -50
+            build 2>&1 | grep -vE '^\s*(export|cd) ' | tail -60
       - name: Package .ipa
         run: |
           version=$(node -p "require('./package.json').version")

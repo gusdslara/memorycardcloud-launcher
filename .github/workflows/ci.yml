@@ -37,7 +37,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: landing/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            landing/package-lock.json
+      # the site imports shared code (and svelte.config.js) from the app at the repo root
+      - run: npm ci
       - run: npm ci
         working-directory: landing
       - run: npm run check
