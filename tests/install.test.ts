@@ -130,17 +130,20 @@ describe("Install planner per platform", () => {
     assert.equal(getInstallPlan(port("opengoal-launcher"), "linux").mode, "auto");
   });
 
-  test("Android: Play Store first, then direct APK, then assisted zip", () => {
+  test("Android: Play Store first, then direct APK, then APK inside a zip", () => {
     assert.equal(getInstallPlan(emu("ppsspp"), "android").mode, "store");
     assert.equal(getInstallPlan(port("diablo1-devilutionx"), "android").mode, "apk");
     assert.equal(getInstallPlan(emu("lime3ds"), "android").mode, "apk");
-    // APK dentro de .zip: download assistido
-    const zipped = DEFAULT_PORTS.find((p) => /zip/i.test(p.release?.assets.android ?? ""));
-    if (zipped) {
-      const zip = getInstallPlan(zipped, "android");
-      assert.equal(zip.mode, "browser");
-      assert.equal(zip.oneClick, false);
-    }
+    // APK dentro de .zip/.7z: o app baixa, tira o APK de dentro e instala (installer.rs download_apk)
+    const zipped = DEFAULT_PORTS.find((p) => /zip/i.test(p.release?.assets.android ?? "") && !p.stores?.android);
+    assert.ok(zipped, "o catálogo tem port Android publicado em .zip");
+    const zip = getInstallPlan(zipped!, "android");
+    assert.equal(zip.mode, "apk");
+    assert.equal(zip.oneClick, true);
+    const fake = { ...zipped!, release: { ...zipped!.release!, assets: { android: "-android\\.7z$" } }, stores: undefined };
+    assert.equal(getInstallPlan(fake, "android").mode, "apk");
+    const rar = { ...fake, release: { ...fake.release, assets: { android: "-android\\.rar$" } } };
+    assert.equal(getInstallPlan(rar, "android").mode, "browser");
   });
 
   test("iOS: App Store when available, otherwise sideload IPA", () => {
@@ -152,8 +155,10 @@ describe("Install planner per platform", () => {
   });
 
   test("unsupported platforms are unavailable", () => {
-    // smw-pc ganhou APK (Super Mario World Remastered Plus); Goemon 64 Recompiled é só desktop
-    assert.equal(getInstallPlan(port("goemon64-recomp"), "android").mode, "unavailable");
+    // um port só de desktop (o catálogo muda: Goemon 64 ganhou APK, então pega um que não tem build Android)
+    const desktopOnly = DEFAULT_PORTS.find((p) => !p.supportedOs.includes("android") && !p.release?.assets.android && !p.downloadUrls.android && !p.stores?.android);
+    assert.ok(desktopOnly);
+    assert.equal(getInstallPlan(desktopOnly!, "android").mode, "unavailable");
     assert.equal(getInstallPlan(emu("cemu"), "ios").mode, "unavailable");
   });
 

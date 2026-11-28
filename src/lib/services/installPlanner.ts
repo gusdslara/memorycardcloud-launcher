@@ -77,6 +77,11 @@ function looksLike(kind: "apk" | "ipa", pattern?: string, url?: string) {
   return describeTarget(pattern, url).includes(kind);
 }
 
+/** .zip/.7z build: on Android the app downloads it and installs the APK inside (installer.rs download_apk). */
+function looksLikeApkArchive(pattern?: string, url?: string) {
+  return /(^|[^a-z])(zip|7z)\b/.test(describeTarget(pattern, url).replace(/\\/g, ""));
+}
+
 /** Turns an asset regex like `-x64\\.msi$` into something we can test for an extension. */
 function patternTail(pattern?: string): string {
   return (pattern ?? "").replace(/\\/g, "").replace(/\$$/, "").replace(/[()|?]/g, "");
@@ -135,6 +140,15 @@ export function getInstallPlan(
         "apk",
         "Instala pelo app",
         "Baixa a última versão oficial e instala pelo próprio MemoryCard. Na primeira vez o Android pede para permitir instalar apps do MemoryCard.",
+        { assetPattern: pattern, fallbackUrl },
+      );
+    }
+    if (hasBuild && looksLikeApkArchive(pattern, fallbackUrl)) {
+      return plan(
+        platform,
+        "apk",
+        "Instala pelo app",
+        "O projeto publica o APK dentro de um arquivo compactado: o MemoryCard baixa, tira o APK de dentro e abre o instalador do Android.",
         { assetPattern: pattern, fallbackUrl },
       );
     }

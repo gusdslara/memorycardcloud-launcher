@@ -12,11 +12,13 @@
   import AdminPortSubmissions from "$lib/components/AdminPortSubmissions.svelte";
   import AdminScrapeBots from "$lib/components/AdminScrapeBots.svelte";
   import AdminPortHunter from "$lib/components/AdminPortHunter.svelte";
+  import AdminGameRequests from "$lib/components/AdminGameRequests.svelte";
   import AdminComments from "$lib/components/AdminComments.svelte";
+  import AdminNews from "$lib/components/AdminNews.svelte";
   import ConfirmHost from "$lib/components/ConfirmHost.svelte";
   import { confirmDialog } from "$lib/confirm";
 
-  type AdminTab = "usuarios" | "roms" | "jogos" | "app" | "ports" | "cacador" | "comentarios" | "robos";
+  type AdminTab = "usuarios" | "roms" | "jogos" | "app" | "ports" | "cacador" | "novidades" | "comentarios" | "robos";
   const TABS: { id: AdminTab; label: string }[] = [
     { id: "usuarios", label: "Usuários" },
     { id: "roms", label: "Biblioteca de ROMs" },
@@ -24,6 +26,7 @@
     { id: "app", label: "Builds do app" },
     { id: "ports", label: "Ports da comunidade" },
     { id: "cacador", label: "Caçador de ports" },
+    { id: "novidades", label: "Novidades" },
     { id: "comentarios", label: "Comentários" },
     { id: "robos", label: "Robôs de capas" },
   ];
@@ -190,10 +193,12 @@
     {:else if adminTab === "ports"}
       <p class="muted lead">Ports e recomps enviados pelos jogadores no app. Aprovados entram no catálogo de todo mundo; recusados mostram o motivo ao autor.</p>
     {:else if adminTab === "cacador"}
-    <AdminPortHunter />
-  {:else if adminTab === "comentarios"}
-    <AdminComments />
-  {:else if adminTab === "robos"}
+      <p class="muted lead">Pedidos dos jogadores e o robô que procura no GitHub ports com build de verdade (inclusive APK/EXE dentro de .zip). Acompanhe a busca ao vivo.</p>
+    {:else if adminTab === "novidades"}
+      <p class="muted lead">Jogos novos que o app mostra no modal e na notificação de todos. Aqui você liga a agenda do robô caçador, deixa ele publicar sozinho e esconde ou ajusta cada novidade.</p>
+    {:else if adminTab === "comentarios"}
+      <p class="muted lead">Comentários mais recentes de todos os ports, para moderar.</p>
+    {:else if adminTab === "robos"}
       <p class="muted lead">Robôs que buscam capas, logos e novos ports: o que falta, o que cada fonte respondeu e quando rodaram. Dá para raspar de novo um jogo ou rodar tudo.</p>
     {:else}
       <p class="muted lead">
@@ -225,6 +230,15 @@
     <AdminAppReleases />
   {:else if adminTab === "ports"}
     <AdminPortSubmissions />
+  {:else if adminTab === "cacador"}
+    <div class="stack">
+      <AdminGameRequests />
+      <AdminPortHunter />
+    </div>
+  {:else if adminTab === "novidades"}
+    <AdminNews />
+  {:else if adminTab === "comentarios"}
+    <AdminComments />
   {:else if adminTab === "robos"}
     <AdminScrapeBots />
   {:else if cfg}

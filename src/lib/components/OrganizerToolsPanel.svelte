@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
    * Ferramentas de conversão (aba de "Organizar jogos"): instala sob demanda ferramentas
-   * open source (iso2god-rs, extract-xiso, chdman, DolphinTool, maxcso, nsz, 7-Zip) e roda
-   * as conversões com progresso.
+   * open source (iso2god-rs, extract-xiso, chdman, DolphinTool, maxcso, nsz, NSTool, ctrtool,
+   * makerom, PSXPackager, ps3iso-utils, pkg2zip, ZArchive, 7-Zip) e roda as conversões com
+   * progresso. GOD → ISO, cabeçalho de SNES, N64 e zip/7z são nativos.
    */
   import { onDestroy, onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
@@ -23,7 +24,7 @@
   } from "lucide-svelte";
   import { Button, Badge, EmptyState, Skeleton } from "./ui";
   import { RomToolsService, OrganizerService, newJobId, formatBytes } from "../services/organizerService";
-  import { conversionsFor, platformLabel, regionLabel, type ConversionOption } from "../data/romPlatforms";
+  import { conversionsFor, platformLabel, regionLabel, OP_EXTRA, type ConversionOption } from "../data/romPlatforms";
   import type { IdentifiedFile, ToolId, ToolStatus } from "../types/organizer";
   import type { InstallProgress } from "../types/install";
 
@@ -41,6 +42,12 @@
   let identifying = false;
   let inputError = "";
   let outputDir: string | null = null;
+  /** Extra value per op (zRIF…), typed in the option card */
+  let extras: Record<string, string> = {};
+  /** Console filter of the tool list ("" = all); the Tools page drives it from its console picker */
+  export let consoleFilter = "";
+  /** Show the panel's own console chips (the Tools page has its own picker) */
+  export let showFilter = true;
 
   interface Job {
     id: string;
@@ -100,6 +107,8 @@
 
   $: toolById = new Map(tools.map((t) => [t.id, t]));
   $: options = input ? conversionsFor(input) : [];
+  $: toolConsoles = [...new Set(tools.flatMap((t) => t.consoles))].sort((a, b) => platformLabel(a).localeCompare(platformLabel(b), "pt-BR"));
+  $: visibleTools = consoleFilter ? tools.filter((t) => t.consoles.includes(consoleFilter)) : tools;
 
   async function installTool(id: ToolId): Promise<boolean> {
     installing = { ...installing, [id]: true };
@@ -190,7 +199,7 @@
       }
     }
     try {
-      const res = await RomToolsService.run(job.id, option.op, job.input.path, outputDir);
+      const res = await RomToolsService.run(job.id, option.op, job.input.path, outputDir, extras[option.op] ?? null);
       job.outputs = res.outputs;
       job.stage = "done";
       job.percent = 100;
@@ -285,6 +294,20 @@
                 {/if}
               </div>
               <p class="text-xs text-muted leading-relaxed">{o.description}</p>
+              {#if OP_EXTRA[o.op]}
+                {@const ex = OP_EXTRA[o.op]}
+                <label class="flex flex-col gap-1 text-xs text-ink-2">
+                  <span>{ex?.label}{ex?.optional ? " (opcional)" : ""}</span>
+                  <input
+                    class="w-full h-11 bg-night border border-rule rounded-md px-3 font-mono text-xs text-ink placeholder-muted focus:outline-none focus:border-action"
+                    type="text"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder={ex?.placeholder}
+                    bind:value={extras[o.op]}
+                  />
+                </label>
+              {/if}
               {#if t && !t.installed && !t.canAutoInstall}
                 <p class="text-xs text-warn-ink">{t.manualHint ?? "Sem download automático neste sistema."}</p>
               {/if}
@@ -374,11 +397,21 @@
 
   <!-- Ferramentas -->
   <section class="space-y-2" aria-labelledby="tools-list">
-    <h2 id="tools-list" class="font-display font-bold text-ink flex items-center gap-2"><Wrench size={18} /> Ferramentas</h2>
+    <h2 id="tools-list" tabindex="-1" class="scroll-mt-4 outline-none font-display font-bold text-ink flex items-center gap-2"><Wrench size={18} /> Ferramentas</h2>
     <p class="text-xs text-muted">
       Programas open source baixados das releases oficiais (GitHub do projeto ou site oficial) para a pasta de dados do app, com conferência de
       tamanho e SHA-256 quando o projeto publica.
     </p>
+    {#if showFilter && toolConsoles.length}
+      <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar ferramentas por console">
+        <button type="button" class="chip" aria-pressed={consoleFilter === ""} on:click={() => (consoleFilter = "")}>Todos</button>
+        {#each toolConsoles as c (c)}
+          <button type="button" class="chip" aria-pressed={consoleFilter === c} on:click={() => (consoleFilter = consoleFilter === c ? "" : c)}>
+            {platformLabel(c)}
+          </button>
+        {/each}
+      </div>
+    {/if}
     {#if loading}
       <div class="grid gap-2 sm:grid-cols-2">
         {#each Array(4) as _}<Skeleton class="h-32" />{/each}
@@ -387,9 +420,11 @@
       <EmptyState icon={TriangleAlert} title="Não foi possível listar as ferramentas" description={loadError}>
         <Button size="sm" variant="quiet" on:click={refresh}>Tentar de novo</Button>
       </EmptyState>
+    {:else if !visibleTools.length}
+      <p class="text-sm text-muted">Nenhum programa extra para este console: as conversões dele são feitas pelo próprio app.</p>
     {:else}
       <ul class="grid gap-2 sm:grid-cols-2">
-        {#each tools as t (t.id)}
+        {#each visibleTools as t (t.id)}
           {@const inst = installing[t.id]}
           {@const pct = installPct(inst)}
           <li class="card flex flex-col gap-2 min-w-0">
@@ -407,6 +442,9 @@
               {/if}
             </div>
             <p class="text-xs text-muted leading-relaxed">{t.description}</p>
+            {#if t.consoles.length}
+              <p class="text-xs text-faint">{t.consoles.map(platformLabel).join(" · ")}</p>
+            {/if}
             {#if t.installed && t.path}
               <p class="text-xs text-faint truncate" title={t.path}>{originLabel(t.origin)} · <span class="font-mono">{t.path}</span></p>
             {/if}

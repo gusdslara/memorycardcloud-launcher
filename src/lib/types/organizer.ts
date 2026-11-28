@@ -100,7 +100,21 @@ export interface UndoSummary {
   count: number;
 }
 
-export type ToolId = "7zip" | "iso2god" | "extract-xiso" | "chdman" | "dolphin-tool" | "maxcso" | "nsz";
+export type ToolId =
+  | "7zip"
+  | "iso2god"
+  | "extract-xiso"
+  | "chdman"
+  | "dolphin-tool"
+  | "maxcso"
+  | "nsz"
+  | "nstool"
+  | "ctrtool"
+  | "makerom"
+  | "psxpackager"
+  | "ps3iso"
+  | "pkg2zip"
+  | "zarchive";
 
 export interface ToolStatus {
   id: ToolId;
@@ -108,6 +122,8 @@ export interface ToolStatus {
   description: string;
   license: string;
   homepage: string;
+  /** Platform ids (romPlatforms) the tool works with */
+  consoles: string[];
   installed: boolean;
   path: string | null;
   origin: "app" | "system" | "emulator" | null;
@@ -134,7 +150,22 @@ export type ConversionOp =
   | "cso-to-iso"
   | "nsz-to-nsp"
   | "nsp-to-nsz"
-  | "iso-extract";
+  | "iso-extract"
+  | "xbox360-god-to-iso"
+  | "snes-remove-header"
+  | "xbox-iso-rebuild"
+  | "gc-wii-extract"
+  | "switch-extract-romfs"
+  | "3ds-extract-romfs"
+  | "3ds-cia-to-cci"
+  | "3ds-cci-to-cia"
+  | "ps1-to-pbp"
+  | "pbp-to-cue"
+  | "ps3-iso-extract"
+  | "ps3-folder-to-iso"
+  | "psn-pkg-extract"
+  | "wiiu-folder-to-wua"
+  | "wua-extract";
 
 export interface ToolJobResult {
   outputs: string[];

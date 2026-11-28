@@ -400,6 +400,154 @@ const CORE_PORTS: PortItem[] = [
     compatibilityNote: "Beta: requer Android 7.0+, ARM e OpenGL ES 3.0. Celulares fracos podem engasgar.",
     tags: ["Resident Evil", "GameCube", "Mobile", "Decomp", "beta"],
   },
+  // release verificado: v0.5.4 (23/nov/2026, ds2-sotfs-android-arm64.apk). Publica várias versões por dia,
+  // com pré-lançamentos "-test" entre elas: o app instala a última estável e a página mostra as outras.
+  {
+    id: "ds2-sotfs-recomp",
+    name: "Dark Souls II: Scholar of the First Sin (Android)",
+    projectName: "Dark Souls II",
+    console: "Xbox 360",
+    portType: "recomp",
+    description:
+      "Port nativo para Android (arm64) de Dark Souls II: Scholar of the First Sin, feito por recompilação estática da versão de Xbox 360. Sem emulador de CPU.",
+    longDescription:
+      "O código PowerPC do jogo é traduzido para C++ com o ReXGlue SDK e compilado para ARM64, com renderizador Vulkan derivado do Xenia (o app traz o driver Turnip). Opções de 30/40/60 FPS, resolução de 360p a 1440p com FSR 1, tela cheia em celulares mais largos que 16:9, HUD na segunda tela em portáteis como o AYN Thor, controles de toque editáveis ou controle físico. Projeto em beta: jogável do início até Majula.",
+    author: "Lazaer-YZY",
+    githubRepo: "Lazaer-YZY/ds2-sotfs-recomp",
+    websiteUrl: "https://github.com/Lazaer-YZY/ds2-sotfs-recomp",
+    supportedOs: ["android"],
+    release: gh("Lazaer-YZY/ds2-sotfs-recomp", {
+      android: "^ds2-sotfs-android-arm64\\.apk$",
+    }),
+    downloadUrls: {},
+    executableNames: {},
+    romRequirements: {
+      fileType: "file",
+      extensions: [".iso"],
+      fileDescription: "ISOs dos DOIS discos do seu Dark Souls II: Scholar of the First Sin de Xbox 360",
+      instructions:
+        "Use a sua própria cópia. Abra o app (ícone \"Dark Souls II\") e toque em Import disc 1 (o jogo, cerca de 5,5 GB extraídos) e depois Import disc 2 (só o DLC, 1,2 GB). Dá também para copiar do PC para Android/data/com.ds2recomp.android/files/game/. Os ISOs podem ser apagados depois de importados.",
+      handledInApp: true,
+    },
+    compatibilityNote: "Beta: Android 64 bits com Vulkan. Testado em Snapdragon 8 Gen 2 (AYN Thor) e 8 Elite; Adreno 660 tem relato de travamento.",
+    tags: ["Dark Souls", "Xbox 360", "Mobile", "Recomp", "beta"],
+  },
+  // release verificado: v0.2-dev (25/nov/2026, bioshock-v-0.2-dev-d44286b0.apk, 93,7 MB). É a versão de PC
+  // (x86 → ARM64), outro projeto e outros arquivos do jogo que o recomp de Xbox 360 (BioShock360ProductRelease):
+  // projectName "BioShock Classic" dá uma chave de jogo própria, então as duas entradas aparecem separadas.
+  {
+    id: "pc-decomp-bs1",
+    name: "BioShock Classic para Android (pc_decomp_bs1)",
+    projectName: "BioShock Classic",
+    console: "PC / Retro",
+    portType: "recomp",
+    description:
+      "Port experimental para Android (arm64) do BioShock Classic de PC: o código x86 do Windows é recompilado antes da execução e roda com uma camada Win32 para Android.",
+    longDescription:
+      "Não é o recomp de Xbox 360: usa os arquivos da versão de PC (BioShock Classic, patch 1.1, build 127339 da GOG, que vem junto com o BioShock Remastered). O Direct3D 10 do jogo vira Vulkan ou OpenGL ES, com controles de toque e suporte a controle físico. O launcher do app escolhe o renderizador, o driver (Turnip/PanVK) e converte texturas quando a GPU precisa.",
+    author: "phys-winner",
+    githubRepo: "phys-winner/pc_decomp_bs1",
+    websiteUrl: "https://github.com/phys-winner/pc_decomp_bs1",
+    supportedOs: ["android"],
+    release: gh("phys-winner/pc_decomp_bs1", {
+      android: "^bioshock-v-.+\\.apk$",
+    }),
+    downloadUrls: {},
+    executableNames: {},
+    romRequirements: {
+      fileType: "folder",
+      extensions: ["Pasta do jogo instalado (Builds/ e Content/)"],
+      fileDescription: "Pasta do BioShock Classic de PC (GOG, patch 1.1, cerca de 8 GB), com Builds/Release/Bioshock.exe",
+      instructions:
+        "Instale o BioShock Classic pela sua biblioteca da GOG (vem com o BioShock Remastered; os arquivos do Remastered não servem) e copie a pasta inteira para o celular, mantendo Builds/ e Content/ na raiz. O padrão é /sdcard/BioShock/game; no app, escolha a pasta em Game data (ou um ZIP dela) e dê acesso a todos os arquivos no Android 11+.",
+      handledInApp: true,
+    },
+    compatibilityNote: "Experimental: ARM64, Android 8.0+ e OpenGL ES 3.2 (Vulkan 1.1 opcional). Cobertura de aparelhos e da campanha ainda limitada.",
+    tags: ["BioShock", "PC", "Mobile", "Recomp", "alpha"],
+  },
+  // Outros ports PC → Android do mesmo autor (phys-winner/pc_decomp_*), conferidos em 25/nov/2026.
+  // Crashday, Heroes V, Stronghold Crusader e UT3 já vêm do catálogo gerado. The Sims 2 (pc_decomp_ts2)
+  // fica de fora: o APK traz o executável original da EA (assets/runtime.zip).
+  // release verificado: 0.3.2.1-dev (Frostpunk-0.3.2.1-dev-3246ae5d.apk)
+  {
+    id: "pc-decomp-frostpunk",
+    name: "Frostpunk para Android (pc_decomp_frstp)",
+    projectName: "Frostpunk",
+    console: "PC / Retro",
+    portType: "recomp",
+    description:
+      "Port experimental para Android (arm64) do Frostpunk de PC: o código x86-64 é recompilado para ARM64 e o D3D11 do jogo roda sobre Vulkan, sem Wine nem Box64.",
+    author: "phys-winner",
+    githubRepo: "phys-winner/pc_decomp_frstp",
+    websiteUrl: "https://github.com/phys-winner/pc_decomp_frstp",
+    supportedOs: ["android"],
+    release: gh("phys-winner/pc_decomp_frstp", { android: "^Frostpunk-.+\\.apk$" }),
+    downloadUrls: {},
+    executableNames: {},
+    romRequirements: {
+      fileType: "folder",
+      extensions: ["Pasta do jogo instalado (Steam)"],
+      fileDescription: "Pasta do Frostpunk de PC da Steam (cerca de 9,7 GB)",
+      instructions:
+        "Use a sua cópia da Steam (outras lojas e versões do Frostpunk.exe não foram testadas). Copie a pasta do jogo para o celular ou um ZIP com os arquivos na raiz e escolha no app. Sem suporte a texturas DXT na GPU, o app converte para ASTC, o que ocupa vários GB a mais.",
+      handledInApp: true,
+    },
+    compatibilityNote: "Experimental: Android 11+, ARM64 e Vulkan 1.3. Menu e cidade nova rodaram em Adreno, Mali e PowerVR; campanha completa sem garantia.",
+    tags: ["Frostpunk", "PC", "Mobile", "Recomp", "alpha"],
+  },
+  // release verificado: v1.0 (grief-syndrome-1.0.apk; o zip widescreen é opcional)
+  {
+    id: "pc-decomp-grief-syndrome",
+    name: "Grief Syndrome para Android (pc_decomp_gs)",
+    projectName: "Grief Syndrome",
+    console: "PC / Retro",
+    portType: "recomp",
+    description:
+      "Recompilação estática do Grief Syndrome de PC para Android (ARM64 e ARM32), com controles de toque, tela larga e co-op em rede local para até 3 aparelhos.",
+    author: "phys-winner",
+    githubRepo: "phys-winner/pc_decomp_gs",
+    websiteUrl: "https://github.com/phys-winner/pc_decomp_gs",
+    supportedOs: ["android"],
+    release: gh("phys-winner/pc_decomp_gs", { android: "^grief-syndrome-.+\\.apk$" }),
+    downloadUrls: {},
+    executableNames: {},
+    romRequirements: {
+      fileType: "folder",
+      extensions: ["griefsyndrome.exe", "gs00.dat", "gs01.dat"],
+      fileDescription: "griefsyndrome.exe, gs00.dat e gs01.dat da versão japonesa v1.00",
+      instructions:
+        "Use a sua cópia. No app, em Game files, escolha a pasta (padrão /sdcard/GriefSyndrome/game) ou um ZIP com esses arquivos. gs02.dat e gs03.dat ativam o russo; o zip widescreen da release traz fundos panorâmicos opcionais.",
+      handledInApp: true,
+    },
+    compatibilityNote: "Android 7.0+, ARM64 ou ARMv7 com NEON e OpenGL ES 3.0.",
+    tags: ["Grief Syndrome", "PC", "Mobile", "Recomp"],
+  },
+  // release verificado: v0.5-dev (the-void-0.5-dev-3a3a0347.apk). O mesmo app roda também o Tension (2008).
+  {
+    id: "pc-decomp-the-void",
+    name: "The Void para Android (pc_decomp_void)",
+    projectName: "The Void",
+    console: "PC / Retro",
+    portType: "recomp",
+    description:
+      "Port nativo para Android (arm64) de The Void (2009) e Tension (2008): os executáveis x86 de PC são recompilados para C e rodam com uma camada Win32 para Android.",
+    author: "phys-winner",
+    githubRepo: "phys-winner/pc_decomp_void",
+    websiteUrl: "https://github.com/phys-winner/pc_decomp_void",
+    supportedOs: ["android"],
+    release: gh("phys-winner/pc_decomp_void", { android: "^the-void-.+\\.apk$" }),
+    downloadUrls: {},
+    executableNames: {},
+    romRequirements: {
+      fileType: "folder",
+      extensions: ["Pasta do jogo instalado"],
+      fileDescription: "Pasta do The Void (ou do Tension) de PC instalado",
+      instructions: "Use a sua cópia. Copie a pasta do jogo para o celular e escolha no launcher do app, que prepara os arquivos e converte as texturas na primeira vez.",
+      handledInApp: true,
+    },
+    compatibilityNote: "Versão de desenvolvimento: campanha completa e salvar/carregar ainda sem garantia.",
+    tags: ["The Void", "PC", "Mobile", "Recomp", "alpha"],
+  },
   // release verificado: v0.7.7-mobile (nov/2026, GalaxyMobile.0.7.7.apk). Fork de celular do GalaxyQuest
   // (bigmak94, que é para Meta Quest/VR); o nome do APK muda a cada versão ("GalaxyMobile.v.0.7.6.apk").
   {
@@ -811,7 +959,15 @@ const CORE_PORTS: PortItem[] = [
       "Desenvolvido por Eukaryoo sobre a ROM original do Mega Drive. Traz suporte nativo a 60 FPS, widescreen, física perfeita de 16-bit, Time Attack e suporte robusto a mods.",
     author: "Eukaryoo",
     websiteUrl: "https://sonic3air.org",
+    githubRepo: "Eukaryot/sonic3air",
     supportedOs: ["windows", "linux", "macos", "android", "ios"],
+    // release verificado: v26.03.28.0-stable (sonic3air_game.zip / _64bit.zip, .tar.gz, .dmg, .apk). iOS só pela página.
+    release: gh("Eukaryot/sonic3air", {
+      windows: "^sonic3air_game_64bit\\.zip$",
+      linux: "^sonic3air_game\\.tar\\.gz$",
+      macos: "^sonic3air_mac_.+\\.dmg$",
+      android: "^sonic3air_game\\.apk$",
+    }),
     downloadPage: "https://sonic3air.org/download/",
     downloadUrls: {},
     executableNames: { windows: "sonic3air_game.exe", linux: "sonic3air_linux", macos: "sonic3air_game.app" },

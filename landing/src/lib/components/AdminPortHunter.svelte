@@ -8,6 +8,7 @@
    */
   import { onDestroy, onMount } from "svelte";
   import { api } from "../session";
+  import { huntKick } from "../admin-hunt";
   import AdminSection from "./AdminSection.svelte";
 
   interface Preset {
@@ -19,6 +20,9 @@
   interface HuntStatus {
     running: boolean;
     trigger?: string;
+    game?: string;
+    requestId?: number;
+    peeked?: number;
     phase?: string;
     current?: string;
     done: number;
@@ -50,6 +54,7 @@
     url: string;
     size?: number;
     pattern?: string;
+    inner?: string;
   }
   interface Candidate {
     id: number;
@@ -127,6 +132,15 @@
     await refresh();
     loadList();
   });
+  // "Caçar agora" num pedido de jogo: mostra o progresso já, sem esperar o próximo ciclo
+  let kicks = 0;
+  const unkick = huntKick.subscribe(() => {
+    if (kicks++ > 0) {
+      wasRunning = true;
+      refresh();
+    }
+  });
+  onDestroy(unkick);
   onDestroy(() => {
     alive = false;
     clearTimeout(timer);
@@ -273,8 +287,9 @@
         <p class="small">
           {#if st.running}
             <strong>{phaseLabel}</strong> {st.done}/{st.total}{st.current ? ` · ${st.current}` : ""}
+            {#if st.game}<br /><span class="muted">{st.trigger === "pedido" ? "Pedido de jogador" : "Jogo"}: <strong>{st.game}</strong></span>{/if}
           {:else}
-            <strong>{st.error ? `Terminou com erro: ${st.error}` : "Terminou"}</strong> · {when(st.finishedAt)}{st.trigger === "schedule" ? " · automático" : ""}
+            <strong>{st.error ? `Terminou com erro: ${st.error}` : "Terminou"}</strong> · {when(st.finishedAt)}{st.trigger === "schedule" ? " · automático" : st.trigger === "pedido" ? ` · pedido: ${st.game ?? ""}` : ""}
           {/if}
         </p>
         <dl class="stats">
@@ -284,7 +299,8 @@
           <div><dt>Já eram candidatos</dt><dd>{st.known}</dd></div>
           <div><dt>Sem binário</dt><dd>{st.noRelease}</dd></div>
           <div><dt>Não são ports</dt><dd>{st.notPort}</dd></div>
-          <div><dt>Pedidos</dt><dd>{st.requests}</dd></div>
+          <div><dt>Zips abertos</dt><dd title="Arquivos .zip cujo conteúdo foi listado para achar APK/EXE dentro">{st.peeked ?? 0}</dd></div>
+          <div><dt>Requisições</dt><dd>{st.requests}</dd></div>
           <div><dt>Erros</dt><dd>{st.errors}</dd></div>
         </dl>
         {#if st.log?.length}
@@ -382,7 +398,7 @@
                 <dt>Arquivos</dt>
                 <dd class="list">
                   {#each Object.entries(c.assets) as [os, a] (os)}
-                    <span><strong>{PLATFORM_NAME[os] ?? os}:</strong> <a href={a.url} target="_blank" rel="noopener noreferrer nofollow">{a.name}</a> {mb(a.size)} <code title="Padrão usado para achar o arquivo nas próximas releases">{a.pattern}</code></span>
+                    <span><strong>{PLATFORM_NAME[os] ?? os}:</strong> <a href={a.url} target="_blank" rel="noopener noreferrer nofollow">{a.name}</a> {mb(a.size)}{#if a.inner} <span class="badge badge-success" title="O robô olhou dentro do zip">dentro: {a.inner.split("/").pop()}</span>{/if} <code title="Padrão usado para achar o arquivo nas próximas releases">{a.pattern}</code></span>
                   {/each}
                 </dd>
               </div>

@@ -745,6 +745,11 @@ func AdminApprovePortSubmission(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Erro ao aprovar"})
 	}
 	invalidateCommunityPorts()
+	src := models.NewsSourceSubmission
+	if s.UserName == "Robô caçador de ports" {
+		src = models.NewsSourceHunter
+	}
+	recordNews(newsFromPayload(&p, src, &s.ID, nil))
 	return c.JSON(portSubViewOf(s, true))
 }
 
@@ -777,6 +782,7 @@ func AdminRejectPortSubmission(c *fiber.Ctx) error {
 	}
 	if wasApproved {
 		invalidateCommunityPorts()
+		hideNewsForSubmission(s.ID)
 	}
 	return c.JSON(portSubViewOf(s, true))
 }
@@ -792,6 +798,7 @@ func AdminDeletePortSubmission(c *fiber.Ctx) error {
 	}
 	if s.Status == models.PortSubmissionApproved {
 		invalidateCommunityPorts()
+		hideNewsForSubmission(s.ID)
 	}
 	return c.JSON(fiber.Map{"ok": true, "id": s.ID})
 }

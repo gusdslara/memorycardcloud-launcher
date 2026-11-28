@@ -189,7 +189,22 @@ describe("organizer: destinations and conversions", () => {
 
   test("conversion menu per platform", () => {
     const ops = (f: Partial<IdentifiedFile>) => conversionsFor(file(f)).map((o) => o.op);
-    assert.deepEqual(ops({ platform: "xbox360" }), ["xbox-iso-extract", "xbox360-iso-to-god"]);
+    assert.deepEqual(ops({ platform: "xbox360" }), ["xbox-iso-extract", "xbox360-iso-to-god", "xbox-iso-rebuild"]);
+    assert.deepEqual(ops({ platform: "xbox360", isDir: true, format: "god", extension: "" }), ["xbox360-god-to-iso"]);
+    assert.ok(ops({ platform: "switch", extension: "nsp", format: "nsp" }).includes("switch-extract-romfs"));
+    assert.ok(!ops({ platform: "switch", extension: "nsz", format: "nsz" }).includes("switch-extract-romfs"));
+    assert.deepEqual(ops({ platform: "3ds", extension: "cia", format: "cia" }), ["3ds-extract-romfs", "3ds-cia-to-cci"]);
+    assert.deepEqual(ops({ platform: "3ds", extension: "3ds", format: "3ds" }), ["3ds-extract-romfs", "3ds-cci-to-cia"]);
+    assert.ok(ops({ platform: "ps1", extension: "cue", format: "cue" }).includes("ps1-to-pbp"));
+    assert.deepEqual(ops({ platform: "ps1", extension: "pbp", format: "pbp" }), ["pbp-to-cue"]);
+    assert.deepEqual(ops({ platform: "ps3", isDir: true, format: "ps3-folder", extension: "" }), ["ps3-folder-to-iso"]);
+    assert.ok(ops({ platform: "ps3" }).includes("ps3-iso-extract"));
+    assert.deepEqual(ops({ platform: "psvita", extension: "pkg", format: "pkg" }), ["psn-pkg-extract"]);
+    assert.deepEqual(ops({ platform: "wiiu", isDir: true, format: "game-folder", extension: "" }), ["wiiu-folder-to-wua"]);
+    assert.deepEqual(ops({ platform: "wiiu", extension: "wua", format: "wua" }), ["wua-extract"]);
+    assert.deepEqual(ops({ platform: "snes", extension: "smc", format: "smc", sizeBytes: 1024 * 1024 + 512 }), ["snes-remove-header"]);
+    assert.deepEqual(ops({ platform: "snes", extension: "sfc", format: "sfc", sizeBytes: 1024 * 1024 }), []);
+    assert.ok(ops({ platform: "wii" }).includes("gc-wii-extract"));
     assert.ok(ops({ platform: "ps2" }).includes("disc-to-chd-dvd"));
     assert.ok(ops({ platform: "ps1", extension: "cue", format: "cue" }).includes("disc-to-chd-cd"));
     assert.ok(ops({ platform: "gamecube" }).includes("gc-wii-to-rvz"));

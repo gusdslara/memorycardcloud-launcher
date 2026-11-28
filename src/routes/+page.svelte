@@ -15,6 +15,8 @@
   import EmulatorsView from "$lib/components/EmulatorsView.svelte";
   import GameScannerView from "$lib/components/GameScannerView.svelte";
   import GameOrganizerView from "$lib/components/GameOrganizerView.svelte";
+  import ToolsView from "$lib/components/ToolsView.svelte";
+  import { toolsNav } from "$lib/stores/toolsNav";
   import VrView from "$lib/components/VrView.svelte";
   import ModsView from "$lib/components/ModsView.svelte";
   import SettingsModal from "$lib/components/SettingsModal.svelte";
@@ -27,6 +29,10 @@
   import WebPortsView from "$lib/components/WebPortsView.svelte";
   import UpdateBanner from "$lib/components/UpdateBanner.svelte";
   import GamesView from "$lib/components/GamesView.svelte";
+  import NewGamesModal from "$lib/components/NewGamesModal.svelte";
+  import { news, openNews, startNews } from "$lib/services/newsService";
+  import { PortsService } from "$lib/services/portsService";
+  import type { PortItem } from "$lib/types/ports";
   import { Modal, Badge } from "$lib/components/ui";
   import { hasLibraryAccess } from "$lib/services/libraryService";
   import {
@@ -35,12 +41,14 @@
     Gamepad2,
     FolderSearch,
     FolderInput,
+    Wrench,
     Glasses,
     Layers,
     Library,
     Globe,
     Settings,
     Crown,
+    Bell,
   } from "lucide-svelte";
 
   // Stores & Services
@@ -58,7 +66,7 @@
   import type { Game } from "$lib/types";
 
   // State
-  type MainTab = "saves" | "recomps" | "emulators" | "webports" | "scanner" | "organizer" | "mods" | "library" | "vr";
+  type MainTab = "saves" | "recomps" | "emulators" | "webports" | "scanner" | "organizer" | "tools" | "mods" | "library" | "vr";
   // Abre em Jogos › Ports: é o que a maioria vem buscar
   let activeMainTab: MainTab = "recomps";
   /** Inside "Jogos": ports (padrão) or the native games of this system */
@@ -66,7 +74,7 @@
   let showMoreSheet = false;
 
   /** Unified navigation item definition for Sidebar (Desktop/Tablet) and Bottom Bar (Mobile) */
-  type NavKey = "saves" | "games" | "webports" | "emulators" | "mods" | "library" | "scanner" | "organizer" | "vr";
+  type NavKey = "saves" | "games" | "webports" | "emulators" | "mods" | "library" | "scanner" | "organizer" | "tools" | "vr";
 
   function selectNav(key: NavKey) {
     showMoreSheet = false;
@@ -87,12 +95,17 @@
       activeMainTab = "scanner";
     } else if (key === "organizer") {
       activeMainTab = "organizer";
+    } else if (key === "tools") {
+      activeMainTab = "tools";
     } else if (key === "vr") {
       activeMainTab = "vr";
     }
   }
 
   $: activeNavKey = (activeMainTab === "recomps" ? "games" : activeMainTab) as NavKey;
+
+  // "Abrir em Ferramentas" de qualquer tela (página do port, organizador…)
+  $: if ($toolsNav) activeMainTab = "tools";
 
   // Voltar do sistema (Android): de qualquer aba volta para Jogos; só de Jogos é que sai do app
   let releaseTabBack: (() => void) | null = null;
@@ -122,6 +135,7 @@
       : []),
     { key: "scanner" as NavKey, label: "Scanner", fullLabel: "Scanner & Biblioteca", icon: FolderSearch, primaryMobile: false },
     { key: "organizer" as NavKey, label: "Organizar", fullLabel: "Organizar jogos", icon: FolderInput, primaryMobile: false },
+    { key: "tools" as NavKey, label: "Ferramentas", fullLabel: "Ferramentas, chaves e BIOS", icon: Wrench, primaryMobile: false },
   ];
 
   $: primaryMobileNav = navItems.filter((item) => item.primaryMobile);
@@ -429,8 +443,21 @@
     }
   }
 
+  // "Novidades": jogos novos do catálogo (modal + notificação agrupada, ver newsService)
+  let newsPorts: PortItem[] = [];
+  async function setupNews() {
+    try {
+      const platform = await PortsService.detectPlatform();
+      startNews(platform, () => newsPorts);
+      newsPorts = await PortsService.getAllPorts();
+    } catch (e) {
+      console.warn("[news] não iniciou:", e);
+    }
+  }
+
   onMount(() => {
     let unlisten: () => void;
+    setupNews();
 
     const setup = async () => {
       invoke("set_api_base_cmd", { url: API_BASE_URL }).catch(() => {});
@@ -592,6 +619,19 @@
     <div class="p-2 lg:p-3 border-t border-rule space-y-1 shrink-0">
       <button
         type="button"
+        title={$news.unseen ? `Novidades: ${$news.unseen} jogo(s) novo(s)` : "Novidades"}
+        on:click={openNews}
+        class="relative w-full h-10 px-2 lg:px-3 rounded-md flex items-center justify-center lg:justify-start gap-3 text-xs font-semibold text-ink-2 hover:text-ink hover:bg-panel transition-colors cursor-pointer border-0 bg-transparent"
+      >
+        <Bell size={16} strokeWidth={2} class="text-action shrink-0" />
+        <span class="hidden lg:inline truncate flex-1 text-left">Novidades</span>
+        {#if $news.unseen}
+          <span class="absolute top-1.5 right-3 lg:static min-w-[18px] h-[18px] px-1 rounded-pill bg-action text-white text-[10px] font-bold inline-flex items-center justify-center" aria-label="{$news.unseen} novos">{$news.unseen > 9 ? "9+" : $news.unseen}</span>
+        {/if}
+      </button>
+
+      <button
+        type="button"
         title="Planos de Nuvem"
         on:click={() => (showPlansModal = true)}
         class="w-full h-10 px-2 lg:px-3 rounded-md flex items-center justify-center lg:justify-start gap-3 text-xs font-semibold text-ink-2 hover:text-ink hover:bg-panel transition-colors cursor-pointer border-0 bg-transparent"
@@ -667,6 +707,8 @@
         <GameScannerView />
       {:else if activeMainTab === "organizer"}
         <GameOrganizerView />
+      {:else if activeMainTab === "tools"}
+        <ToolsView />
       {:else if activeMainTab === "vr"}
         <VrView />
       {:else if activeMainTab === "mods"}
@@ -735,6 +777,18 @@
 
     <div class="h-px bg-rule my-1.5"></div>
     </div>
+
+    <button
+      type="button"
+      on:click={() => {
+        showMoreSheet = false;
+        openNews();
+      }}
+      class="w-full h-12 px-3.5 rounded-md flex items-center justify-between gap-3 text-sm font-semibold bg-panel-2 text-ink hover:bg-panel-3 border border-rule transition-colors cursor-pointer"
+    >
+      <span class="flex items-center gap-3"><Bell size={18} strokeWidth={2} class="text-action" /><span>Novidades</span></span>
+      {#if $news.unseen}<Badge variant="action">{$news.unseen}</Badge>{/if}
+    </button>
 
     <button
       type="button"
@@ -812,6 +866,8 @@
     }}
   />
 {/if}
+
+<NewGamesModal ports={newsPorts} on:view={(e) => handleInstallLink(`memorycard://install/port/${e.detail}`)} />
 
 <CloudImportModal
   isOpen={showCloudImport}

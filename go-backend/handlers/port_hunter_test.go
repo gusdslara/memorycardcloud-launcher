@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"go-backend/database"
+	"go-backend/internal/assetkind"
 	"go-backend/models"
 
 	"github.com/gofiber/fiber/v2"
@@ -56,7 +57,7 @@ func TestHuntAssetPlatformAndPattern(t *testing.T) {
 	rel := &huntRelease{Tag: "v1.2", Assets: []huntAsset{
 		{Name: "bo3-v1.2.0-arm64.apk"}, {Name: "bo3-v1.2.0-armeabi.apk"}, {Name: "bo3-v1.2.0.zip"}, {Name: "notes.txt"},
 	}}
-	got := huntPlatformAssets(rel)
+	got := huntPlatformAssets(rel, nil)
 	if got["android"].Name != "bo3-v1.2.0-arm64.apk" || got["windows"].Name != "bo3-v1.2.0.zip" {
 		t.Fatalf("picked: %+v", got)
 	}
@@ -66,6 +67,34 @@ func TestHuntAssetPlatformAndPattern(t *testing.T) {
 	re := regexp.MustCompile("(?i)" + got["android"].Pattern)
 	if !re.MatchString("bo3-v1.3.1-arm64.apk") || re.MatchString("bo3-v1.3.1-armeabi.apk") {
 		t.Fatalf("apk pattern %q does not track the arm64 build across versions", got["android"].Pattern)
+	}
+}
+
+// A release that only ships "Game-v0.3.zip": the name says nothing, the contents say Android.
+func TestHuntPlatformAssetsLooksInsideZips(t *testing.T) {
+	rel := &huntRelease{Tag: "v0.3", Assets: []huntAsset{{Name: "Game-v0.3.zip", URL: "u1"}, {Name: "Game-v0.3-windows.zip", URL: "u2"}, {Name: "SHA256SUMS.txt"}}}
+	peeked := []string{}
+	peek := func(a huntAsset) []assetkind.Inner {
+		peeked = append(peeked, a.Name)
+		if a.Name == "Game-v0.3.zip" {
+			return []assetkind.Inner{{Platform: "android", File: "release/Game-arm64.apk"}}
+		}
+		return nil // unreadable: falls back to the name
+	}
+	got := huntPlatformAssets(rel, peek)
+	if got["android"].Name != "Game-v0.3.zip" || got["android"].Inner != "release/Game-arm64.apk" {
+		t.Fatalf("android: %+v", got["android"])
+	}
+	if got["windows"].Name != "Game-v0.3-windows.zip" || got["windows"].Inner != "" {
+		t.Fatalf("windows: %+v", got["windows"])
+	}
+	if len(peeked) != 2 {
+		t.Fatalf("peeked %v", peeked)
+	}
+	// a plain APK next to the zip wins over the zipped one
+	rel.Assets = append(rel.Assets, huntAsset{Name: "Game-v0.3-arm64.apk"})
+	if got := huntPlatformAssets(rel, peek); got["android"].Name != "Game-v0.3-arm64.apk" {
+		t.Fatalf("plain apk should win: %+v", got["android"])
 	}
 }
 

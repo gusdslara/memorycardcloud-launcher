@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { analyzeGameNeeds, needsSummary } from "../services/gameNeeds";
   import { onDestroy, onMount } from "svelte";
   import {
     Plus,
@@ -409,6 +410,17 @@
     }
   }
 
+  const needsCache = new Map<string, string>();
+  /** "ISO · EUA · guarde o arquivo": o que o port pede, já no card */
+  function needsLine(port: PortItem): string {
+    let v = needsCache.get(port.id);
+    if (v === undefined) {
+      v = needsSummary(analyzeGameNeeds(port));
+      needsCache.set(port.id, v);
+    }
+    return v;
+  }
+
   function needsRom(port: PortItem, inst?: InstalledPort) {
     return !!inst?.is_installed && !inst.has_rom && !port.romRequirements.handledInApp;
   }
@@ -525,6 +537,7 @@
             <button type="button" class="tile-meta" on:click={() => open(active, options)} tabindex="-1">
               <span class="tile-title">{project.projectName}</span>
               <span class="tile-sub">{active.name}{optionCount > 1 ? ` · +${optionCount - 1}` : ""}</span>
+              <span class="tile-needs" title="O que o port pede do seu jogo">{needsLine(active)}</span>
               {#if rating}
                 <span class="tile-rating" data-tone={tone} title="Avaliações de todas as versões do jogo (MemoryCard + RecompLauncher)">
                   {#if rating.avgRating != null}<Star size={12} strokeWidth={2.25} aria-hidden="true" />{:else}<Smartphone size={12} strokeWidth={2.25} aria-hidden="true" />{/if}
@@ -542,6 +555,7 @@
                 <span class="text-xs text-muted [overflow-wrap:anywhere]">
                   {project.console} · {active.name}{optionCount > 1 ? ` · +${optionCount - 1}` : ""}
                 </span>
+                <span class="text-[11px] text-faint [overflow-wrap:anywhere]">Precisa de: {needsLine(active)}</span>
                 <span class="text-[11px] [overflow-wrap:anywhere] {isInstalled ? (update ? 'text-action' : missingRom ? 'text-warn-ink' : 'text-success-ink') : 'text-faint'}">
                   {#if isInstalled}{update ? `Atualização ${update}` : missingRom ? "Falta o arquivo do jogo" : `Instalado${inst?.version ? ` (${inst.version})` : ""}`}{:else}{cardLine(rating)}{/if}
                 </span>

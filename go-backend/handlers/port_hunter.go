@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"regexp"
 	"sort"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 	"unicode"
 
 	"go-backend/database"
+	"go-backend/internal/assetkind"
 	"go-backend/models"
 
 	"github.com/gofiber/fiber/v2"
@@ -122,6 +124,7 @@ type HuntRequest struct {
 	MinStars   int      `json:"minStars"`   // default 0
 	AnyRelease bool     `json:"anyRelease"` // keep repositories without a downloadable binary too
 	RecentDays int      `json:"recentDays"` // only repositories pushed in the last N days (presets default to 120)
+	RequestID  uint     `json:"requestId"`  // a player's game request (game_requests.go) this hunt answers
 }
 
 type huntQuery struct {
@@ -225,6 +228,9 @@ type huntAsset struct {
 	URL     string `json:"url"`
 	Size    int64  `json:"size,omitempty"`
 	Pattern string `json:"pattern,omitempty"`
+	// Inner: for an archive, the file inside it that made it a build of this platform
+	// ("Game/Game-arm64.apk" inside "Game-v1.2.zip"). The app extracts it on install.
+	Inner string `json:"inner,omitempty"`
 }
 
 type huntRelease struct {
@@ -420,81 +426,11 @@ func (h *hunter) getText(ctx context.Context, u string) (string, int, error) {
 
 // ---- classification ---------------------------------------------------------------------
 
-var (
-	huntNoiseRE   = regexp.MustCompile(`(?i)\.(sig|asc|sha\d*|sha\d*sum|md5|zsync|pdb|dsym|txt|json|md|yml|yaml|pdf|png|jpg|mp4)$|symbols|debug|-dbg-|source|sourceonly|\bsrc\b`)
-	huntExtraRE   = regexp.MustCompile(`(?i)texture|shader|patch|\bmods?\b|assets|\bdata\b|soundtrack|translation|font|savegame|\btools?\b`)
-	huntArchiveRE = regexp.MustCompile(`(?i)\.(zip|7z|rar|tar\.gz|tgz|tar\.xz|tar\.zst|tar\.bz2)$`)
-	huntMacRE     = regexp.MustCompile(`(?i)mac ?os|darwin|\bosx\b|\bmac\b|apple`)
-	huntLinuxRE   = regexp.MustCompile(`(?i)linux|steam ?deck|ubuntu|debian|flatpak`)
-	huntWinRE     = regexp.MustCompile(`(?i)windows|win(32|64)|\bwin\b|\bx64\b|x86_64-pc|msvc`)
-	huntVersionRE = regexp.MustCompile(`\d+(?:[._]\d+)*`)
-)
+var huntVersionRE = regexp.MustCompile(`\d+(?:[._]\d+)*`)
 
-func huntAssetPlatform(name string) string {
-	n := strings.ToLower(name)
-	switch {
-	case huntNoiseRE.MatchString(n):
-		return ""
-	case strings.HasSuffix(n, ".apk"), strings.HasSuffix(n, ".apks"), strings.HasSuffix(n, ".xapk"):
-		return "android"
-	case strings.HasSuffix(n, ".ipa"):
-		return "ios"
-	case strings.HasSuffix(n, ".dmg"), strings.HasSuffix(n, ".pkg"):
-		return "macos"
-	case strings.HasSuffix(n, ".appimage"), strings.HasSuffix(n, ".deb"), strings.HasSuffix(n, ".rpm"), strings.HasSuffix(n, ".flatpak"):
-		return "linux"
-	case strings.HasSuffix(n, ".exe"), strings.HasSuffix(n, ".msi"):
-		return "windows"
-	}
-	if !huntArchiveRE.MatchString(n) || huntExtraRE.MatchString(n) {
-		return ""
-	}
-	switch {
-	case strings.Contains(n, "android"):
-		return "android"
-	case strings.Contains(n, "ios") && !strings.Contains(n, "bios"):
-		return "ios"
-	case huntMacRE.MatchString(n):
-		return "macos"
-	case huntLinuxRE.MatchString(n):
-		return "linux"
-	case huntWinRE.MatchString(n):
-		return "windows"
-	}
-	return "?" // plain archive: PC build of unknown system
-}
-
-func huntAssetScore(platform, name string) int {
-	n := strings.ToLower(name)
-	s := 0
-	switch platform {
-	case "android":
-		if strings.HasSuffix(n, ".apk") {
-			s += 10
-		}
-		if strings.Contains(n, "arm64") || strings.Contains(n, "aarch64") || strings.Contains(n, "universal") {
-			s += 3
-		}
-		if strings.Contains(n, "armeabi") || strings.Contains(n, "x86") {
-			s -= 3
-		}
-	case "windows", "linux":
-		if strings.Contains(n, "x64") || strings.Contains(n, "x86_64") || strings.Contains(n, "amd64") || strings.Contains(n, "win64") {
-			s += 2
-		}
-		if strings.Contains(n, "arm") {
-			s -= 2
-		}
-		if strings.HasSuffix(n, ".appimage") || huntArchiveRE.MatchString(n) {
-			s++
-		}
-	case "macos":
-		if strings.Contains(n, "arm64") || strings.Contains(n, "universal") || strings.Contains(n, "silicon") {
-			s += 2
-		}
-	}
-	return s
-}
+// File classification lives in internal/assetkind (shared with the catalog's version list).
+func huntAssetPlatform(name string) string     { return assetkind.Platform(name) }
+func huntAssetScore(platform, name string) int { return assetkind.Score(platform, name) }
 
 func huntExt(name string) string {
 	n := strings.ToLower(name)
@@ -516,7 +452,7 @@ func huntAssetPattern(name string, all []huntAsset) string {
 	ext := huntExt(name)
 	same := 0
 	for _, a := range all {
-		if huntExt(a.Name) == ext && !huntNoiseRE.MatchString(a.Name) {
+		if huntExt(a.Name) == ext && !assetkind.NoiseRE.MatchString(a.Name) {
 			same++
 		}
 	}
@@ -541,12 +477,21 @@ func huntAssetPattern(name string, all []huntAsset) string {
 
 // huntPlatformAssets picks the best file per platform. A plain archive counts as the Windows build
 // when the release has no explicit Windows file (PC recomps usually ship a bare .zip).
-func huntPlatformAssets(rel *huntRelease) map[string]huntAsset {
+//
+// peek (optional) lists what a .zip holds: "Game-v1.2.zip" with an .apk inside is the Android build,
+// not a Windows one, and "Game-android.zip" is confirmed (or not) by its contents. A file read from
+// the contents ranks just below the same file published on its own.
+func huntPlatformAssets(rel *huntRelease, peek func(huntAsset) []assetkind.Inner) map[string]huntAsset {
 	out := map[string]huntAsset{}
 	if rel == nil {
 		return out
 	}
 	best := map[string]int{}
+	pick := func(p string, a huntAsset, sc int) {
+		if _, ok := out[p]; !ok || sc > best[p] {
+			out[p], best[p] = a, sc
+		}
+	}
 	var plain *huntAsset
 	for i := range rel.Assets {
 		a := rel.Assets[i]
@@ -554,16 +499,23 @@ func huntPlatformAssets(rel *huntRelease) map[string]huntAsset {
 		if p == "" {
 			continue
 		}
+		if peek != nil && assetkind.IsZip(a.Name) && p != "linux" && p != "macos" {
+			if inner := peek(a); len(inner) > 0 {
+				for _, in := range inner {
+					b := a
+					b.Inner = in.File
+					pick(in.Platform, b, huntAssetScore(in.Platform, path.Base(in.File))-1)
+				}
+				continue
+			}
+		}
 		if p == "?" {
 			if plain == nil {
 				plain = &rel.Assets[i]
 			}
 			continue
 		}
-		sc := huntAssetScore(p, a.Name)
-		if _, ok := out[p]; !ok || sc > best[p] {
-			out[p], best[p] = a, sc
-		}
+		pick(p, a, huntAssetScore(p, a.Name))
 	}
 	if _, ok := out["windows"]; !ok && plain != nil {
 		out["windows"] = *plain
@@ -573,6 +525,28 @@ func huntPlatformAssets(rel *huntRelease) map[string]huntAsset {
 		out[p] = a
 	}
 	return out
+}
+
+// huntPeeker lists the contents of up to `max` zips of one release (two small Range requests each).
+func (h *hunter) huntPeeker(ctx context.Context, repo string, max int) func(huntAsset) []assetkind.Inner {
+	n := 0
+	return func(a huntAsset) []assetkind.Inner {
+		if n >= max || a.URL == "" {
+			return nil
+		}
+		n++
+		h.count(func(s *huntStatus) { s.Requests += 2; s.Peeked++ })
+		files, err := assetkind.ListZip(ctx, huntHTTP, a.URL, huntUA, a.Size)
+		if err != nil {
+			h.logf("%s: não deu para olhar dentro de %s: %v", repo, a.Name, err)
+			return nil
+		}
+		inner := assetkind.Inside(files)
+		if len(inner) > 0 {
+			h.logf("%s: %s tem %s dentro (%s)", repo, a.Name, inner[0].File, inner[0].Platform)
+		}
+		return inner
+	}
 }
 
 var (
@@ -735,8 +709,10 @@ func huntGuessGame(repo, description string) string {
 
 type huntStatus struct {
 	Running    bool       `json:"running"`
-	Trigger    string     `json:"trigger,omitempty"` // admin | schedule
-	Phase      string     `json:"phase,omitempty"`   // search | releases | done
+	Trigger    string     `json:"trigger,omitempty"`   // admin | schedule | pedido
+	Game       string     `json:"game,omitempty"`      // game hunted (manual or request)
+	RequestID  uint       `json:"requestId,omitempty"` // game request being answered
+	Phase      string     `json:"phase,omitempty"`     // search | releases | done
 	Current    string     `json:"current,omitempty"`
 	Done       int        `json:"done"`
 	Total      int        `json:"total"`
@@ -750,8 +726,11 @@ type huntStatus struct {
 	Known     int `json:"known"`     // already a candidate (updated or left alone)
 	NotPort   int `json:"notPort"`   // filtered out: tool, mod, off-topic…
 	NoRelease int `json:"noRelease"` // no downloadable binary (or not for the wanted platform)
-	Found     int `json:"found"`     // new candidates
-	Errors    int `json:"errors"`
+	Peeked    int `json:"peeked"`    // zips whose contents were listed (APK/EXE inside an archive)
+
+	CatalogHits []string `json:"catalogHits,omitempty"` // catalog port ids a game hunt ran into
+	Found       int      `json:"found"`                 // new candidates
+	Errors      int      `json:"errors"`
 
 	Error string   `json:"error,omitempty"`
 	Log   []string `json:"log,omitempty"`
@@ -811,7 +790,8 @@ func (h *hunter) start(req HuntRequest, trigger string) error {
 	for i, q := range plan {
 		qs[i] = q.Q
 	}
-	h.st = huntStatus{Running: true, Trigger: trigger, Phase: "search", Total: len(plan), StartedAt: &now, Queries: qs}
+	h.st = huntStatus{Running: true, Trigger: trigger, Phase: "search", Total: len(plan), StartedAt: &now, Queries: qs,
+		Game: huntFields(req.Game), RequestID: req.RequestID}
 	h.cancel = cancel
 	h.token = strings.TrimSpace(os.Getenv("GITHUB_TOKEN"))
 	h.db = database.DB
@@ -829,8 +809,14 @@ func (h *hunter) start(req HuntRequest, trigger string) error {
 				h.st.Error = err.Error()
 			}
 		}
-		found := h.st.Found
+		found, final := h.st.Found, h.st
 		h.mu.Unlock()
+		gameReqHuntDone(req.RequestID, final, err)
+		if trigger == "schedule" && err == nil {
+			if n := huntAutoPublish(now); n > 0 {
+				log.Printf("[hunt] %d ports publicados sozinhos", n)
+			}
+		}
 		log.Printf("[hunt] %s: %d candidatos novos (erro: %v)", trigger, found, err)
 	}()
 	return nil
@@ -899,8 +885,10 @@ func (h *hunter) run(ctx context.Context, req HuntRequest, plan []huntQuery) err
 
 	// What we already have: catalog ports, community submissions and earlier candidates.
 	known := map[string]bool{}
+	catRepos := map[string][]string{}
 	if cat, err := reviewCatalog(); err == nil && cat != nil {
-		for repo := range cat.PortsByRepo() {
+		catRepos = cat.PortsByRepo()
+		for repo := range catRepos {
 			known[repo] = true
 		}
 	}
@@ -923,7 +911,14 @@ func (h *hunter) run(ctx context.Context, req HuntRequest, plan []huntQuery) err
 		text := huntText(r)
 		switch {
 		case known[key]:
-			h.count(func(s *huntStatus) { s.InCatalog++ })
+			ids := catRepos[key]
+			h.count(func(s *huntStatus) {
+				s.InCatalog++
+				// a game hunt that lands on our own catalog answers the question (game_requests.go)
+				if q.Game != "" && huntMentionsGame(q.Game, r) && len(s.CatalogHits) < 20 {
+					s.CatalogHits = append(s.CatalogHits, ids...)
+				}
+			})
 			continue
 		case r.Archived && r.Stars < 30, r.Fork && r.Stars < 5, r.Stars < req.MinStars:
 			h.count(func(s *huntStatus) { s.NotPort++ })
@@ -972,7 +967,7 @@ func (h *hunter) run(ctx context.Context, req HuntRequest, plan []huntQuery) err
 			}
 			continue
 		}
-		assets := huntPlatformAssets(rel)
+		assets := huntPlatformAssets(rel, h.huntPeeker(ctx, r.FullName, 3))
 		_, mobile := assets["android"]
 		if _, ios := assets["ios"]; ios {
 			mobile = true
@@ -1038,30 +1033,48 @@ func (h *hunter) run(ctx context.Context, req HuntRequest, plan []huntQuery) err
 	return nil
 }
 
+// huntWakeCh wakes the scheduler when the superadmin changes the settings.
+var huntWakeCh = make(chan struct{}, 1)
+
+func huntWake() {
+	select {
+	case huntWakeCh <- struct{}{}:
+	default:
+	}
+}
+
 // StartPortHunter schedules the preset hunts: first ~5 minutes after start, then every
-// PORT_HUNT_INTERVAL (default 12h). PORT_HUNT=false leaves only the manual runs.
+// "intervalo" the superadmin set in /admin (HunterSettings; PORT_HUNT/PORT_HUNT_INTERVAL are
+// only the defaults). Turned off there, only the manual runs happen.
 func StartPortHunter(ctx context.Context) {
-	if strings.EqualFold(os.Getenv("PORT_HUNT"), "false") {
-		log.Println("[hunt] buscas automáticas desativadas (PORT_HUNT=false)")
-		return
-	}
-	interval := 12 * time.Hour
-	if d, err := time.ParseDuration(strings.TrimSpace(os.Getenv("PORT_HUNT_INTERVAL"))); err == nil && d >= time.Hour {
-		interval = d
-	}
 	var ids []string
 	for _, p := range huntPresets {
 		ids = append(ids, p.ID)
 	}
 	go func() {
-		wait := huntFirstRun
+		next := time.Now().Add(huntFirstRun)
 		for {
+			s := loadHunterSettings()
+			wait := time.Until(next)
+			if !s.Enabled {
+				wait = 10 * time.Minute // checks again; a change in /admin wakes it right away
+			}
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(wait):
+			case <-huntWakeCh:
+				// settings changed: recompute the next run from the last one
+				if last := portHunter.status().FinishedAt; last != nil {
+					next = last.Add(time.Duration(loadHunterSettings().IntervalHours) * time.Hour)
+				}
+				continue
+			case <-time.After(max(wait, 0)):
 			}
-			wait = interval
+			s = loadHunterSettings()
+			if !s.Enabled {
+				continue
+			}
+			next = time.Now().Add(time.Duration(s.IntervalHours) * time.Hour)
 			if err := portHunter.start(HuntRequest{Presets: ids, RecentDays: 45}, "schedule"); err != nil {
 				log.Printf("[hunt] busca automática não começou: %v", err)
 			}
@@ -1118,7 +1131,7 @@ func AdminHuntStatus(c *fiber.Ctx) error {
 		"consoles": consoles,
 		"counts":   counts,
 		"token":    strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) != "",
-		"schedule": !strings.EqualFold(os.Getenv("PORT_HUNT"), "false"),
+		"schedule": loadHunterSettings().Enabled,
 	})
 }
 
@@ -1239,81 +1252,113 @@ func huntPayload(cand *models.PortCandidate, name string) PortSubmissionPayload 
 	return p
 }
 
+// huntSendOpts are the superadmin's edits when a candidate is sent (all optional).
+type huntSendOpts struct {
+	Game     string `json:"game"`
+	Name     string `json:"name"`
+	Console  string `json:"console"`
+	PortType string `json:"portType"`
+	Approve  bool   `json:"approve"`
+}
+
+// huntSendError is why a candidate could not be sent; badField holds a payload validation error.
+type huntSendError struct {
+	status   int
+	msg      string
+	field    string
+	badField error
+}
+
+// huntSendCandidate turns a candidate into a community port submission: pending or, with Approve,
+// already public (and announced in "Novidades"). Used by the admin button and the automatic publishing.
+func huntSendCandidate(cand *models.PortCandidate, o huntSendOpts, admin *models.User) (*models.PortSubmission, *huntSendError) {
+	if g := huntFields(o.Game); g != "" {
+		cand.Game = g
+	}
+	if o.Console != "" {
+		cand.Console = o.Console
+	}
+	if o.PortType != "" {
+		cand.PortType = o.PortType
+	}
+	p := huntPayload(cand, huntFields(o.Name))
+	if err := p.normalize(); err != nil {
+		return nil, &huntSendError{badField: err}
+	}
+	if repoName, _ := catalogConflict(&p); repoName != "" {
+		return nil, &huntSendError{status: fiber.StatusConflict, msg: "Este repositório já está no catálogo oficial (" + repoName + ")."}
+	}
+	var sub models.PortSubmission
+	found := portSubDupQuery(database.DB, &p).Order("id DESC").First(&sub).Error == nil
+	if found && sub.Status == models.PortSubmissionApproved && !o.Approve {
+		return nil, &huntSendError{status: fiber.StatusConflict, msg: "Este repositório já é um port da comunidade aprovado."}
+	}
+	if !found {
+		sub = models.PortSubmission{UserID: admin.ID, UserEmail: admin.Email, UserName: "Robô caçador de ports", Status: models.PortSubmissionPending}
+	}
+	if o.Approve {
+		if _, idTaken := catalogConflict(&p); idTaken {
+			return nil, &huntSendError{status: fiber.StatusConflict, field: "id",
+				msg: "O id \"" + p.ID + "\" já existe no catálogo oficial. Mude o nome do jogo ou envie como pendente e edite o id."}
+		}
+		var clash int64
+		database.DB.Model(&models.PortSubmission{}).Where("status = ? AND port_id = ? AND id <> ?", models.PortSubmissionApproved, p.ID, sub.ID).Count(&clash)
+		if clash > 0 {
+			return nil, &huntSendError{status: fiber.StatusConflict, field: "id", msg: "Já existe um port da comunidade aprovado com o id \"" + p.ID + "\"."}
+		}
+		sub.Status = models.PortSubmissionApproved
+		sub.RejectReason = ""
+		now := time.Now()
+		id := admin.ID
+		sub.ReviewedAt, sub.ReviewedBy, sub.ReviewedByEmail = &now, &id, admin.Email
+	} else if sub.Status == models.PortSubmissionRejected {
+		sub.Status = models.PortSubmissionPending
+	}
+	if err := portSubApply(&sub, &p); err != nil {
+		return nil, &huntSendError{status: fiber.StatusInternalServerError, msg: "Erro ao montar o port"}
+	}
+	if err := database.DB.Save(&sub).Error; err != nil {
+		return nil, &huntSendError{status: fiber.StatusInternalServerError, msg: "Erro ao salvar o port"}
+	}
+	cand.Status, cand.SubmissionID = models.PortCandidateSent, &sub.ID
+	database.DB.Save(cand)
+	if o.Approve {
+		invalidateCommunityPorts()
+		recordNews(newsFromPayload(&p, models.NewsSourceHunter, &sub.ID, cand))
+	}
+	return &sub, nil
+}
+
 // AdminHuntSend: POST /api/admin/hunt/candidates/:id/send
-// Body (all optional): {game, name, console, portType, platforms[], approve}. Creates a community port
+// Body (all optional): {game, name, console, portType, approve}. Creates a community port
 // submission from the candidate: pending (edit it in "Ports enviados") or, with approve, already public.
 func AdminHuntSend(c *fiber.Ctx) error {
 	cand, err := huntLoad(c)
 	if cand == nil {
 		return err
 	}
-	var body struct {
-		Game     string `json:"game"`
-		Name     string `json:"name"`
-		Console  string `json:"console"`
-		PortType string `json:"portType"`
-		Approve  bool   `json:"approve"`
-	}
+	var body huntSendOpts
 	if len(c.Body()) > 0 {
 		if err := json.Unmarshal(c.Body(), &body); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"message": "JSON inválido"})
 		}
 	}
-	if g := huntFields(body.Game); g != "" {
-		cand.Game = g
-	}
-	if body.Console != "" {
-		cand.Console = body.Console
-	}
-	if body.PortType != "" {
-		cand.PortType = body.PortType
-	}
-	p := huntPayload(cand, huntFields(body.Name))
-	if err := p.normalize(); err != nil {
-		return portSubBadField(c, err)
-	}
 	admin, err := reviewUser(c)
 	if err != nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"message": "Sessão inválida"})
 	}
-	if repoName, _ := catalogConflict(&p); repoName != "" {
-		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"message": "Este repositório já está no catálogo oficial (" + repoName + ")."})
-	}
-	var sub models.PortSubmission
-	found := portSubDupQuery(database.DB, &p).Order("id DESC").First(&sub).Error == nil
-	if found && sub.Status == models.PortSubmissionApproved && !body.Approve {
-		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"message": "Este repositório já é um port da comunidade aprovado."})
-	}
-	if !found {
-		sub = models.PortSubmission{UserID: admin.ID, UserEmail: admin.Email, UserName: "Robô caçador de ports", Status: models.PortSubmissionPending}
-	}
-	if body.Approve {
-		if _, idTaken := catalogConflict(&p); idTaken {
-			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"message": "O id \"" + p.ID + "\" já existe no catálogo oficial. Mude o nome do jogo ou envie como pendente e edite o id.", "field": "id"})
+	sub, serr := huntSendCandidate(cand, body, admin)
+	if serr != nil {
+		if serr.badField != nil {
+			return portSubBadField(c, serr.badField)
 		}
-		var clash int64
-		database.DB.Model(&models.PortSubmission{}).Where("status = ? AND port_id = ? AND id <> ?", models.PortSubmissionApproved, p.ID, sub.ID).Count(&clash)
-		if clash > 0 {
-			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"message": "Já existe um port da comunidade aprovado com o id \"" + p.ID + "\".", "field": "id"})
+		m := fiber.Map{"message": serr.msg}
+		if serr.field != "" {
+			m["field"] = serr.field
 		}
-		sub.Status = models.PortSubmissionApproved
-		sub.RejectReason = ""
-		portSubMarkReviewed(c, &sub)
-	} else if sub.Status == models.PortSubmissionRejected {
-		sub.Status = models.PortSubmissionPending
+		return c.Status(serr.status).JSON(m)
 	}
-	if err := portSubApply(&sub, &p); err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Erro ao montar o port"})
-	}
-	if err := database.DB.Save(&sub).Error; err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Erro ao salvar o port"})
-	}
-	cand.Status, cand.SubmissionID = models.PortCandidateSent, &sub.ID
-	database.DB.Save(cand)
-	if body.Approve {
-		invalidateCommunityPorts()
-	}
-	return c.JSON(fiber.Map{"candidate": huntView(*cand), "submission": portSubViewOf(&sub, true)})
+	return c.JSON(fiber.Map{"candidate": huntView(*cand), "submission": portSubViewOf(sub, true)})
 }
 
 func huntSetStatus(c *fiber.Ctx, status string) error {

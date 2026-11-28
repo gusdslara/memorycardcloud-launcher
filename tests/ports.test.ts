@@ -200,11 +200,16 @@ describe("Recomps & Decomps Default Catalog Integrity", () => {
       for (const r of repos) assert.ok(!/^(griches\/PS5_|bigmak94\/GalaxyQuest$|iHaiDeeZ\/SMW$|elripalda\/gta4-ps5$|Team-Beef-Studios\/)/i.test(r), `${p.id} instala ${r}`);
       for (const re of Object.values(p.release?.assets ?? {})) if (re) assert.ok(!wrong.test(re), `${p.id}: asset ${re}`);
     }
-    // Super Mario Galaxy: Nebula no PC, GalaxyMobile (sebsies) no Android, e a interface sabe disso
+    // Super Mario Galaxy: Nebula no PC. No Android, o APK do próprio Nebula (desde a v2.0.0-beta.1) ou o
+    // GalaxyMobile (sebsies), e a interface sabe qual. O builder de PS5 nunca vira a versão de macOS.
     const smg = DEFAULT_PORTS.find((p) => p.projectName === "Super Mario Galaxy")!;
-    assert.strictEqual(smg.release?.platformRepos?.android, "sebsies/GalaxyMobile");
-    assert.strictEqual(smg.platformProjects?.android?.name, "GalaxyMobile");
-    assert.ok(!smg.supportedOs.includes("macos"), "o builder de PS5 não é o Nebula para macOS");
+    const androidRepo = smg.release?.platformRepos?.android ?? smg.release?.repo;
+    assert.ok(["keepvaibin/nebula", "sebsies/GalaxyMobile"].includes(androidRepo ?? ""), `Android: ${androidRepo}`);
+    if (androidRepo === "sebsies/GalaxyMobile") assert.strictEqual(smg.platformProjects?.android?.name, "GalaxyMobile");
+    if (smg.supportedOs.includes("macos")) {
+      assert.ok(!smg.release?.platformRepos?.macos, "macOS vem do próprio Nebula");
+      assert.match(smg.release?.assets.macos ?? "", /nebula/i);
+    }
   });
 });
 

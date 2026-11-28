@@ -1,0 +1,263 @@
+name: Release
+
+# Builds every platform the app supports and attaches the installers + SHA256SUMS
+# to the GitHub Release of the pushed tag (v*). Can also be run by hand (no release, artifacts only).
+#
+# Optional repository secrets:
+#   TAURI_SIGNING_PRIVATE_KEY / TAURI_SIGNING_PRIVATE_KEY_PASSWORD  updater signatures (.sig)
+#   ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD
+#                                                                   release-signed APK
+# Without them the desktop builds ship without updater signatures and the APK is unsigned
+# (the maintainer attaches the release-signed APK built locally).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  # Dry run of the whole matrix when the release pipeline itself changes (no release is published)
+  pull_request:
+    paths: [".github/workflows/release.yml"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  desktop:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            os: ubuntu-22.04
+            args: --bundles appimage,deb
+            bundle_dir: src-tauri/target/release/bundle
+            patterns: "appimage/*.AppImage deb/*.deb"
+          - name: Windows x64
+            os: windows-latest
+            args: --bundles nsis,msi
+            bundle_dir: src-tauri/target/release/bundle
+            patterns: "nsis/*-setup.exe msi/*.msi"
+          - name: macOS universal
+            os: macos-latest
+            args: --target universal-apple-darwin --bundles app,dmg
+            bundle_dir: src-tauri/target/universal-apple-darwin/release/bundle
+            patterns: "dmg/*.dmg"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: System dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libfuse2
+      - run: npm ci
+      - name: Build
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          extra=()
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo '{"bundle":{"createUpdaterArtifacts":false}}' > "$RUNNER_TEMP/no-updater.json"
+            extra=(--config "$RUNNER_TEMP/no-updater.json")
+          fi
+          npx tauri build ${{ matrix.args }} "${extra[@]}"
+      - name: Collect artifacts
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir -p dist
+          cd "${{ matrix.bundle_dir }}"
+          for p in ${{ matrix.patterns }}; do
+            for f in $p; do
+              [ -f "$f" ] || continue
+              case "$f" in
+                *.AppImage) name="memorycard-$version-linux-x86_64.AppImage" ;;
+                *.deb)      name="memorycard-$version-linux-amd64.deb" ;;
+                *-setup.exe) name="memorycard-$version-windows-x64-setup.exe" ;;
+                *.msi)      name="memorycard-$version-windows-x64.msi" ;;
+                *.dmg)      name="memorycard-$version-macos-universal.dmg" ;;
+              esac
+              cp "$f" "$GITHUB_WORKSPACE/dist/$name"
+              [ -f "$f.sig" ] && cp "$f.sig" "$GITHUB_WORKSPACE/dist/$name.sig"
+            done
+          done
+          ls -la "$GITHUB_WORKSPACE/dist"
+          test -n "$(ls -A "$GITHUB_WORKSPACE/dist")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+
+  android:
+    name: Android (universal APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Android NDK (SDK is preinstalled on the runner)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Signing config (only when the secrets exist)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            dir="$RUNNER_TEMP/android-signing"; mkdir -p "$dir"
+            echo "$KEYSTORE_B64" | base64 -d > "$dir/release.jks"
+            {
+              echo "storeFile=$dir/release.jks"
+              echo "password=$KEYSTORE_PASSWORD"
+              echo "keyAlias=${KEY_ALIAS:-memorycard}"
+              echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } > "$dir/keystore.properties"
+            echo "ANDROID_KEYSTORE_PROPERTIES=$dir/keystore.properties" >> "$GITHUB_ENV"
+          else
+            echo "::notice::No Android signing secrets: building an unsigned APK."
+          fi
+      - name: Build APK
+        run: |
+          npx tauri android init --ci
+          node deploy/android-signing.mjs patch
+          npx tauri android build --apk --target aarch64 armv7 x86_64
+      - name: Collect APK
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir -p dist
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
+          test -n "$apk"
+          if [[ "$apk" == *unsigned* ]]; then
+            cp "$apk" "dist/memorycard-$version-android-unsigned.apk"
+          else
+            cp "$apk" "dist/memorycard-$version-android.apk"
+          fi
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-Android
+          path: dist/*
+          if-no-files-found: error
+
+  ios:
+    name: iOS (unsigned .ipa for sideloading)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run build
+      - name: Generate Xcode project
+        run: npx tauri ios init --ci
+      # `tauri ios build` always signs, and the Xcode "Build Rust Code" phase only works while that
+      # command is running. So: build the Rust static library with cargo, drop it where the Xcode
+      # project expects it, neutralise that phase and build the app with signing disabled.
+      - name: Build Rust library for iOS
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "14.0"
+        run: |
+          cd src-tauri
+          cargo build --release --locked --lib --target aarch64-apple-ios --features tauri/custom-protocol
+          mkdir -p gen/apple/Externals/arm64/release
+          cp target/aarch64-apple-ios/release/libmemorycardcloud_launcher_lib.a gen/apple/Externals/arm64/release/libapp.a
+      - name: Build unsigned app
+        run: |
+          set -o pipefail
+          proj=$(ls -d src-tauri/gen/apple/*.xcodeproj | head -1)
+          perl -0pi -e 's/shellScript = "(?:[^"\\]|\\.)*xcode-script(?:[^"\\]|\\.)*";/shellScript = "echo Using prebuilt libapp.a";/g' "$proj/project.pbxproj"
+          grep -n "shellScript" "$proj/project.pbxproj"
+          grep -c "Using prebuilt libapp.a" "$proj/project.pbxproj"
+          scheme=$(xcodebuild -list -project "$proj" | awk '/Schemes:/{f=1;next} f&&NF{print $1; exit}')
+          echo "project=$proj scheme=$scheme"
+          xcodebuild -project "$proj" -scheme "$scheme" -configuration release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | grep -vE '^\s*(export|cd) ' | tail -60
+      - name: Package .ipa
+        run: |
+          version=$(node -p "require('./package.json').version")
+          app=$(find build/ios/Build/Products -maxdepth 2 -name '*.app' -path '*iphoneos*' | head -1)
+          test -n "$app"
+          mkdir -p Payload dist
+          cp -R "$app" Payload/
+          zip -qry "dist/memorycard-$version-ios-unsigned.ipa" Payload
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-iOS
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [desktop, android, ios]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: dist-*
+          merge-multiple: true
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes=".github/release-notes/$TAG.md"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            if [ -f "$notes" ]; then
+              gh release create "$TAG" --title "MemoryCard.cloud $TAG" --notes-file "$notes" --verify-tag
+            else
+              gh release create "$TAG" --title "MemoryCard.cloud $TAG" --generate-notes --verify-tag
+            fi
+          fi
+          gh release upload "$TAG" dist/* --clobber
+          # SHA256SUMS over every installer on the release (CI builds + any asset added by hand)
+          mkdir -p all && gh release download "$TAG" --dir all --skip-existing --pattern '*'
+          (cd all && rm -f SHA256SUMS && sha256sum $(ls | grep -v '\.sig$' | sort) > SHA256SUMS && cat SHA256SUMS)
+          gh release upload "$TAG" all/SHA256SUMS --clobber

@@ -114,6 +114,17 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* O que o port pede do jogo: "ISO · EUA · guarde o arquivo" */
+.tile-needs {
+  display: block;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Nota dos jogadores no card: ícone + "4,3 de 5 · 88% roda bem · 62 aparelhos"; a cor segue o "roda bem" */
 .tile-rating {
   display: inline-flex;

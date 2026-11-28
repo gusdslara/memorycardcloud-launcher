@@ -48,7 +48,12 @@ func main() {
 		&models.ReviewImportState{},
 		&models.PortSubmission{},
 		&models.PortCandidate{},
+		&models.CatalogNews{},
+		&models.CatalogSeen{},
+		&models.BotSetting{},
 		&models.PortComment{},
+		&models.GameRequest{},
+		&models.GameRequestVote{},
 	)
 	database.SeedAdmin()
 	handlers.SeedDefaultPlans()
@@ -62,6 +67,8 @@ func main() {
 	handlers.StartReviewImporter(context.Background())
 	// Port hunter: searches GitHub for new ports/recomps with real binaries (PORT_HUNT=false disables the schedule)
 	handlers.StartPortHunter(context.Background())
+	// Game requests ("pedidos"): the hunter looks for the most voted ones whenever it is idle
+	handlers.StartGameRequestHunter(context.Background())
 
 	app := fiber.New(fiber.Config{
 		BodyLimit: 500 * 1024 * 1024, // 500MB
@@ -184,6 +191,10 @@ func main() {
 	adminGroup.Post("/ports/submissions/:id/reject", handlers.AdminRejectPortSubmission)
 	adminGroup.Delete("/ports/submissions/:id", handlers.AdminDeletePortSubmission)
 	handlers.MountPortHunter(adminGroup)
+	// "Novidades": new games for the app's modal/notification, and the hunter's settings
+	handlers.MountNews(app, adminGroup)
+	// Game requests: players ask for ports, vote, and follow what the hunter found
+	handlers.MountGameRequests(app, adminGroup)
 
 	adminGroup.Get("/users", handlers.AdminListUsers)
 	adminGroup.Get("/users/stats", handlers.AdminUsersStats)

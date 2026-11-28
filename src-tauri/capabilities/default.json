@@ -10,6 +10,7 @@
     "opener:default",
     "dialog:default",
     "deep-link:default",
+    "notification:default",
     "admob:default",
     "apk-installer:default",
     "web-tab:default",

@@ -207,4 +207,10 @@ export const RELEASE_ASSETS: Record<string, string[]> = {
     "Eden-Windows-v0.2.1-rog-ally-clang-pgo.zip", "Eden-macOS-v0.2.1.dmg", "Eden-v0.2.1.torrent",
     "eden-room-x86_64-unknown-linux-musl",
   ],
+  // conferidos em 2026-11-25 (ports PC → Android e Dark Souls II de Xbox 360)
+  "Lazaer-YZY/ds2-sotfs-recomp": ["ds2-sotfs-android-arm64.apk"],
+  "phys-winner/pc_decomp_bs1": ["bioshock-v-0.2-dev-d44286b0.apk", "bioshock-v-0.2-dev-d44286b0.apk.sha256", "update.json", "versions.json"],
+  "phys-winner/pc_decomp_frstp": ["Frostpunk-0.3.2.1-dev-3246ae5d.apk"],
+  "phys-winner/pc_decomp_gs": ["grief-syndrome-1.0.apk", "grief-syndrome-widescreen-data.zip"],
+  "phys-winner/pc_decomp_void": ["LICENSE", "SHA256SUMS", "the-void-0.5-dev-3a3a0347.apk", "THIRD_PARTY_NOTICES.md", "update.json", "versions.json"],
 };

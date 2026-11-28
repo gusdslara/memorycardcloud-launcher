@@ -23,6 +23,7 @@
   import { actionLabel, getInstallPlan } from "../services/installPlanner";
   import type { InstallProgress } from "../types/install";
   import { games as gamesStore } from "../stores/games";
+  import { KeysService } from "../services/keysService";
   import InstallProgressBar from "./InstallProgressBar.svelte";
   import { Button, IconButton, Badge } from "./ui";
 
@@ -74,6 +75,8 @@
       } catch (syncErr) {
         console.warn("Auto-sync error after install:", syncErr);
       }
+      // chaves e BIOS já guardados no app vão para o emulador recém-instalado (sem sobrescrever nada)
+      KeysService.apply(null, false).catch((e) => console.warn("Keys apply after install:", e));
       dispatch("installed", result);
     } catch (e: any) {
       const msg = typeof e === "string" ? e : e?.message || "Falha ao instalar emulador.";

@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 //
 //	GET  /api/catalog                 full catalog + live data (ETag, 304)
 //	GET  /api/catalog/items/{id}      one item
+//	GET  /api/catalog/items/{id}/versions  every release of the item (versions.go)
 //	GET  /api/catalog/status          scraper health
 //	POST /api/catalog/refresh         trigger a run (header X-Admin-Token)
 //	GET  /api/catalog/mirror/{id}/{platform}  mirrored file (or 302 to official)
@@ -24,6 +26,7 @@ func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/catalog", s.handleCatalog)
 	mux.HandleFunc("GET /api/catalog/items/{id}", s.handleItem)
+	mux.HandleFunc("GET /api/catalog/items/{id}/versions", s.handleVersions)
 	mux.HandleFunc("GET /api/catalog/status", s.handleStatus)
 	mux.HandleFunc("POST /api/catalog/refresh", s.handleRefresh)
 	mux.HandleFunc("GET /api/catalog/mirror/{id}/{platform}", func(w http.ResponseWriter, r *http.Request) {
@@ -66,6 +69,30 @@ func (s *Service) handleCatalog(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Write(body)
+}
+
+func (s *Service) handleVersions(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	defer cancel()
+	v, err := s.Versions(ctx, r.PathValue("id"))
+	switch {
+	case errors.Is(err, ErrNotFound):
+		writeMsg(w, http.StatusNotFound, "Item não encontrado")
+		return
+	case errors.Is(err, ErrNoVersions):
+		writeMsg(w, http.StatusNotFound, err.Error())
+		return
+	case err != nil && v == nil:
+		writeMsg(w, http.StatusBadGateway, err.Error())
+		return
+	case err != nil:
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusBadGateway, v)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=600")
+	json.NewEncoder(w).Encode(v)
 }
 
 func (s *Service) handleItem(w http.ResponseWriter, r *http.Request) {

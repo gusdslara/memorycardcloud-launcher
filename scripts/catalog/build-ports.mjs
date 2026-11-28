@@ -69,6 +69,7 @@ const NOT_A_GAME = new Set(
     "shanytc/snes9x", // emulador
     "koopthekoopa/wii-ipl", // menu do Wii, não é jogo
     "akratch/n64-decomp-workbench", "sebastian404/japb_retroarch", // ferramenta de decomp (pacote Python) e build do RetroArch
+    "phys-winner/pc_decomp_ts2", // The Sims 2 para Android: o APK traz o executável original da EA (assets/runtime.zip)
   ].map((r) => r.toLowerCase()),
 );
 const NOT_A_GAME_TITLE = /\b(launcher|mod manager|mod loader|emulator|emu|toolkit|tools|server|control panel|patcher|downloader|frontend|cover ?dl)\b|pscoverdl/i;
