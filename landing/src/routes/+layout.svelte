@@ -23,6 +23,7 @@
     { href: "/ports/", label: "Ports", match: /^\/ports\// },
     { href: "/web-ports/", label: "Web Ports", match: /^\/web-ports\// },
     { href: "/emuladores/", label: "Emuladores", match: /^\/emuladores\// },
+    { href: "/pedidos/", label: "Pedir jogo", match: /^\/pedidos\// },
     { href: "/planos/", label: "Planos", match: /^\/planos\// },
   ];
   const SITE = "https://memorycard.cloud";
@@ -110,6 +111,7 @@
       <a href="/web-ports/">Web Ports</a>
       <a href="/emuladores/">Emuladores</a>
       <a href="/chipsets/">Compatibilidade por chipset</a>
+      <a href="/pedidos/">Pedir um port</a>
       <a href="/baixar/">Baixar o app</a>
     </nav>
     <nav aria-label="Conta" class="stack-sm">

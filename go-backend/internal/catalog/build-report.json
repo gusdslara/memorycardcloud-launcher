@@ -1,67 +1,82 @@
 {
  "schemaVersion": 1,
- "generatedAt": "2026-11-18T14:53:29.419Z",
+ "generatedAt": "2026-11-25T16:09:06.460Z",
  "sections": {
   "discover": {
-   "at": "2026-11-18T14:23:42.460Z",
+   "at": "2026-11-25T16:07:49.602Z",
    "script": "discover.mjs",
-   "offline": false,
+   "offline": true,
    "search": true,
-   "durationSec": 306,
-   "requests": 69,
-   "entries": 5576,
-   "repos": 3897,
+   "durationSec": 4,
+   "requests": 0,
+   "entries": 10365,
+   "repos": 6265,
    "bySource": {
-    "recompendium": 1529,
-    "osgameclones": 1129,
-    "sp00nznet": 30,
+    "recompendium": 1542,
+    "osgameclones": 1130,
+    "sp00nznet": 66,
     "awesome-switch-recomp": 43,
-    "awesome-decomp-games": 1467,
+    "awesome-decomp-games": 1638,
+    "greatest-decomp-list": 4395,
     "awesome-pc-ports": 98,
-    "search": 1280
+    "search": 1453
    },
    "errorTotal": 0,
    "errors": []
   },
   "ports": {
-   "at": "2026-11-18T14:53:29.419Z",
+   "at": "2026-11-25T16:09:06.460Z",
    "script": "build-ports.mjs",
    "offline": true,
    "complete": true,
-   "durationSec": 4,
-   "games": 1764,
-   "alternatives": 781,
-   "reposEvaluated": 4111,
-   "excludedTotal": 1562,
+   "durationSec": 8,
+   "games": 2087,
+   "alternatives": 993,
+   "reposEvaluated": 6469,
+   "excludedTotal": 3383,
    "pendingRepos": 0,
-   "previousGames": 1764,
+   "previousGames": 2087,
    "newTotal": 0,
    "removedTotal": 0,
    "bySource": {
-    "curated": 233,
-    "recomplauncher": 1852,
-    "recompendium": 1521,
-    "awesome-decomp-games": 1467,
-    "ports-launcher": 664,
+    "curated": 239,
+    "recomplauncher": 1950,
+    "recompendium": 1534,
+    "awesome-decomp-games": 1638,
+    "greatest-decomp-list": 4311,
+    "ports-launcher": 1029,
     "quiver": 229,
-    "osgameclones": 1128,
+    "osgameclones": 1129,
     "awesome-pc-ports": 96,
     "awesome-switch-recomp": 43,
-    "sp00nznet": 30,
-    "search": 185
+    "sp00nznet": 66,
+    "search": 108
    },
    "newPorts": [],
    "removedPorts": [],
    "driftFixed": [
+    "BlackLabelHQ/SymphonyRecomp linux",
+    "BlackLabelHQ/SymphonyRecomp macos",
+    "BlackLabelHQ/SymphonyRecomp windows",
     "HarbourMasters/Lighthouse linux",
-    "Madxbio97/SF-pc-port windows",
+    "Legend-of-Dragoon-Modding/Severed-Chains linux",
+    "Legend-of-Dragoon-Modding/Severed-Chains macos",
+    "Legend-of-Dragoon-Modding/Severed-Chains windows",
+    "Matteo842/CrashBandicoot-Launcher linux",
+    "Matteo842/CrashBandicoot-Launcher windows",
     "Mikompilation/MikuPan linux",
     "Mikompilation/MikuPan macos",
     "Mikompilation/MikuPan windows",
+    "NJH-1001/FinFanTacRecomp linux",
+    "NJH-1001/FinFanTacRecomp macos",
+    "NJH-1001/FinFanTacRecomp windows",
+    "NeverCookFirst/DimensionsRecomp windows",
     "RetroPortingToolKit/F-ZeroForever linux",
     "RetroPortingToolKit/F-ZeroForever windows",
     "SolarCookies/TiP-Recomp linux",
     "SolarCookies/TiP-Recomp windows",
+    "Zexyen/Hotel-Luigi linux",
+    "Zexyen/Hotel-Luigi windows",
     "cdlewis/snowboardkids2-recomp linux",
     "cdlewis/snowboardkids2-recomp macos",
     "cdlewis/snowboardkids2-recomp windows",
@@ -72,16 +87,22 @@
     "guimaraf/plusalpha-recomp windows",
     "m1ndcrap/Sega-Superstars-Tennis-ReMatch windows",
     "masterspike52/reNut windows",
-    "mstan/ApeEscapeRecomp linux",
-    "mstan/MegaManXSNESRecomp linux",
     "mstan/SuperMetroidRecomp windows",
     "mstan/TombaRecomp linux",
     "psxrestore/Condemned2Recomp windows"
    ],
    "excluded": [
     {
-     "repo": "007hacky007/gearhead-garage-macos-arm64",
-     "why": "poucas estrelas (0)"
+     "repo": "0-vortex/KAIN2",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "0danny/re47",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "0xd34db8/LF2-decomp",
+     "why": "sem release com binário"
     },
     {
      "repo": "0xl0cal/repentogxm",
@@ -96,12 +117,32 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "1vierock/Eternal-Sonata-Recomp-4k-High-Texture",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "2006-Scape/2006Scape",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "2gifts/george-decomp",
+     "why": "poucas estrelas (1)"
+    },
+    {
+     "repo": "2Tie/mh1j",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "2Tie/X-disasm",
      "why": "sem release com binário"
     },
     {
      "repo": "2whitelol/project-plumb-vr",
      "why": "realidade virtual (Meta Quest / PC VR): fica na seção de VR, não é port de tela comum"
+    },
+    {
+     "repo": "3dsdecomp/redpepper",
+     "why": "sem release com binário"
     },
     {
      "repo": "3DWCommunity/3dcomp",
@@ -112,7 +153,19 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "4d-stunts/restunts",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "4ndrej/nether-earth-pc",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "722rsr/gtadv3-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "72ak/sh4-nx",
      "why": "sem release com binário"
     },
     {
@@ -128,7 +181,59 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "7ucina/hobbit-1982-native",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "7ucina/tes-arena-rs",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "969981/LASRecomp",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "9933fa/Zuma-Deluxe-TAS",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "a-adz-1/tfc-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "aaaaaaaaaaway/chulip-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "aaaaaaaaaaway/kaze-no-notam-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "AaronBottegal/Defender-Source-Code",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "AARosson48/SummonerDecomp",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "ABadGame/dirt-to-daytona-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "abelbriggs1/tm2pc-reveng",
+     "why": "repositório não existe mais"
+    },
+    {
      "repo": "abhinandanramesh/Star-Wars-III",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "abnotus/brctd-port",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "aboood40091/red-pro2",
      "why": "sem release com binário"
     },
     {
@@ -136,16 +241,20 @@
      "why": "sem release com binário"
     },
     {
-     "repo": "acoto87/war1",
+     "repo": "ACatWithEbola/playstunts",
      "why": "sem release com binário"
     },
     {
-     "repo": "ACR-GD/icarus-recomp",
-     "why": "poucas estrelas (2)"
+     "repo": "ACGNnsj/hayarigami-recomp",
+     "why": "poucas estrelas (0)"
     },
     {
-     "repo": "ACR-GD/persona-digital-collection-recomp",
-     "why": "poucas estrelas (0)"
+     "repo": "acnbhop/HappyWheels",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "acoto87/war1",
+     "why": "sem release com binário"
     },
     {
      "repo": "ACreTeam/ac-decomp",
@@ -153,6 +262,10 @@
     },
     {
      "repo": "ACreTeam/afe-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ACreTeam/cf-decomp",
      "why": "sem release com binário"
     },
     {
@@ -169,14 +282,30 @@
     },
     {
      "repo": "adamlbunch/rac-rs-multiplayer",
-     "why": "poucas estrelas (0)"
+     "why": "poucas estrelas (2)"
+    },
+    {
+     "repo": "adamrt/fft_decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ADHD-TISM/Dave-Mirra-2-Recomp",
+     "why": "poucas estrelas (1)"
+    },
+    {
+     "repo": "adi182/Ket-Transformers-Beast-Wars-Gameboy-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "adipocira/doraemon1",
+     "why": "sem release com binário"
     },
     {
      "repo": "adityaravishankar/command-and-conquer",
      "why": "sem release com binário"
     },
     {
-     "repo": "Adolini1715/Concrete-Jungle-PC",
+     "repo": "Adolini1715/AVP-Extinction-Port",
      "why": "sem release com binário"
     },
     {
@@ -184,11 +313,31 @@
      "why": "sem release com binário"
     },
     {
-     "repo": "adrbn/bo2-mac",
+     "repo": "Adoregabriel2005/mushroomrecompiled",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "Adoregabriel2005/vib-ribbon-recomp",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "adumah/alice-nx",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "AdventureT/OpenJPOG",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Aeonitis/Reverse-Engineer-Azel",
      "why": "sem release com binário"
     },
     {
      "repo": "Afr0Games/Project-Dollhouse",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Afterflash/HappyWheels",
      "why": "sem release com binário"
     },
     {
@@ -200,7 +349,23 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "Aghostinbloom/otogi2-recomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "agluszak/imperialism-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "agray0425/Mother3Recomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "Agrigaatti/Alien-Breed-3D-I",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Agusx1211/NewShoes",
      "why": "sem release com binário"
     },
     {
@@ -220,23 +385,103 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "ahoustonpsych/YoshiDis",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ai-tdd-labs/harvest-moon-64-recompiled",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "aidp2/tssm-ports",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "air/encounter",
      "why": "sem release com binário"
     },
     {
-     "repo": "aitorcachero/final-fantasy-8-recomp",
+     "repo": "aitorcachero/Ben10-Recomp",
      "why": "poucas estrelas (0)"
     },
     {
-     "repo": "aitorcachero/Illusion-Recomp",
+     "repo": "aitorcachero/DKC-3-Recomp",
+     "why": "poucas estrelas (2)"
+    },
+    {
+     "repo": "aitorcachero/FF-II-Recomp",
      "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "aitorcachero/FF-III-Recomp",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "aitorcachero/FF-IV-Recomp",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "aitorcachero/FF-Mystic-Quest-Recomp",
+     "why": "poucas estrelas (1)"
+    },
+    {
+     "repo": "aitorcachero/FF-V-Recomp",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "aitorcachero/FF-VI-Recomp",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "aitorcachero/GS3-Recomp",
+     "why": "poucas estrelas (1)"
+    },
+    {
+     "repo": "aitorcachero/Lufia-I-Recomp",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "aitorcachero/Lufia-II-Recomp",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "aitorcachero/metal-gear-solid-recomp",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "aitorcachero/Ys-III-Recomp",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "aitorcachero/Zelda-ALTTP-Recomp",
+     "why": "poucas estrelas (1)"
+    },
+    {
+     "repo": "ajcohn716/mp2Recomp",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "ajgbarnes/bbc-micro-repton",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Akari1982/q-gears_reverse",
+     "why": "sem release com binário"
     },
     {
      "repo": "akarnokd/open-ig",
      "why": "sem release com binário"
     },
     {
+     "repo": "aki-club/vpw2",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "akiramusic000/Rhae",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "akiramusic000/tl",
      "why": "sem release com binário"
     },
     {
@@ -252,6 +497,22 @@
      "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
     },
     {
+     "repo": "alainlacroix102/dressphere",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "alanwoolley/CorsixTH-Android",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "Alboria-Studio/azura-releases",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "aldiianshr-commits/NarutoUltimate-5-Recompile-",
+     "why": "poucas estrelas (0)"
+    },
+    {
      "repo": "aldonunez/Loz",
      "why": "sem release com binário"
     },
@@ -260,7 +521,43 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "aldotoa/max-payne-recomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "AleBello7276/xkrnl-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "alechurri/2ship2harkinian-ps4",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "AlekayDevs/minishcap-recomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "aleksandarsimjanoski/pokopia-desktop-edition",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "alekszverr-jpg/cod3pc",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "AlessioGiacobbe/pataport",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "alesson000/Dark-Souls-2-RECOMP-ARM64",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "alex-west/batGB",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Alex842023/alex842023.github.io",
      "why": "sem release com binário"
     },
     {
@@ -268,20 +565,36 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "AlexanderGatesDev/Project-Gauntlet",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "alexbatalov/arcanum-ce",
      "why": "sem release com binário"
     },
     {
+     "repo": "alexbatalov/fallout1-re",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "alexbatalov/iwd2-re",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "Alexbeav/bloody-roar-ii-recomp",
-     "why": "poucas estrelas (0)"
+     "why": "poucas estrelas (1)"
     },
     {
      "repo": "Alexbeav/jackie-chan-stuntmaster-recomp",
      "why": "poucas estrelas (2)"
     },
     {
+     "repo": "Alexbeav/misadventures-of-tron-bonne-recomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "Alexbeav/pro-pinball-timeshock-recomp",
-     "why": "poucas estrelas (2)"
+     "why": "poucas estrelas (0)"
     },
     {
      "repo": "Alexbeav/silent-bomber-recomp",
@@ -293,30 +606,74 @@
     },
     {
      "repo": "Alexbeav/vigilante-8-recomp",
-     "why": "poucas estrelas (1)"
+     "why": "poucas estrelas (0)"
     },
     {
      "repo": "alexbeavs-ps1-ports/ape-escape-recomp",
      "why": "poucas estrelas (1)"
     },
     {
+     "repo": "alexey-lysiuk/OpenChasm",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "AlexField442/Sonic-2-Nick-Arcade-Disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "AlexField442/Sonic-2-Simon-Wai-Disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "alexgaoth/awesome-reverse-engineered",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "alexsteb/tetris_disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "alexsteb/zelda_gb_disassembly",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "alexstrout/dxx-rebirth",
      "why": "poucas estrelas (2)"
+    },
+    {
+     "repo": "AlgebraManiacABC/acnlwa-decomp",
+     "why": "sem release com binário"
     },
     {
      "repo": "Alice-2010/Decomp",
      "why": "sem release com binário"
     },
     {
+     "repo": "AliGothenburg/VagrantStory-Port",
+     "why": "poucas estrelas (0)"
+    },
+    {
      "repo": "AliveTeam/alive_reversing",
      "why": "sem release com binário"
     },
     {
-     "repo": "almost-drowned-rat/Orta-Recompiled-Android",
-     "why": "poucas estrelas (2)"
+     "repo": "Almamu/CrashBandicootXS-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "almost-drowned-rat/ZOE-Recompiled-Android",
+     "why": "poucas estrelas (1)"
+    },
+    {
+     "repo": "almost-drowned-rat/ZoneOfTheEnders-Recompiled",
+     "why": "poucas estrelas (1)"
     },
     {
      "repo": "aloaf812/GD",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "alokdhir/gta2-recomp",
      "why": "sem release com binário"
     },
     {
@@ -328,8 +685,28 @@
      "why": "sem release com binário"
     },
     {
-     "repo": "AMPEDUP-2001/AMPEDUP",
-     "why": "poucas estrelas (0)"
+     "repo": "alula/CircleShootApp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "AM7999/ISpy-SM-Decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ammaarreshi/SkyRoads-Codex",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ammaarreshi/skyroads-port",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Anas18102004/cricket-legacy",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "anatsvit/erathworm-jim-disasm",
+     "why": "sem release com binário"
     },
     {
      "repo": "Ancurio/mkxp",
@@ -340,12 +717,48 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "andersfischernielsen/ssx3-decomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "Andiweli/ZGloom-macOS",
      "why": "poucas estrelas (2)"
     },
     {
+     "repo": "andreapavoni/parabellum",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "andrebrumdev/ben10-omniverse-recomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "andreoka-debug/Alpha3Upper-Public",
      "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "Andresac90/OOT-64-3DS-Port",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "andresj-sanchez/frfi-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "andrewnakas/skate3-switch",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "andrewnakas/thps64",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "andrewnakas/thug-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "andrewspode/infernal-machine-decomp-public",
+     "why": "sem release com binário"
     },
     {
      "repo": "AndyALRLabs/ReCasted",
@@ -356,7 +769,15 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "angelof-exe/ygo-tf-5-decomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "AngheloAlf/drmario64",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "AngheloAlf/drmario64_recomp",
      "why": "sem release com binário"
     },
     {
@@ -364,7 +785,23 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "AngheloAlf/puzzleleague64_recomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "angree/openswos",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "animaone/star-ocean-blue-sphere-source-code",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "anirudhjoshi/fluid_table_tennis",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Ankouno/KSS-disassembly",
      "why": "sem release com binário"
     },
     {
@@ -373,10 +810,26 @@
     },
     {
      "repo": "anprogrammer/OpenRoads",
+     "why": "realidade virtual (Meta Quest / PC VR): fica na seção de VR, não é port de tela comum"
+    },
+    {
+     "repo": "ant0-blase/ANIMANIACS-GC-RECOMP",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ant0-blase/goldeneye-rag-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ant0-blase/HPCOS-GC-RECOMP",
      "why": "sem release com binário"
     },
     {
      "repo": "ant0-blase/MOHFrontline-GC-RECOMP",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ant0-blase/Saw2-X360-ReXGlue",
      "why": "sem release com binário"
     },
     {
@@ -388,12 +841,16 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "anteroul/doom95-decomp",
+     "why": "repositório não existe mais"
+    },
+    {
      "repo": "AnthonyBongers/GhostsAndGraves",
      "why": "sem release com binário"
     },
     {
-     "repo": "AntisXP/Dune-2000-PS1-PC-Port",
-     "why": "poucas estrelas (0)"
+     "repo": "anthonyjclarke/Shadow-Skimmer",
+     "why": "sem release com binário"
     },
     {
      "repo": "antoniotorres02/isaac-switch-native",
@@ -412,15 +869,131 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "antxiko/AntarcticAdventure-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/CarFighter-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/Colt36-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/EagleFighter-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/ExcitingBaseball-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/ExcitingJockey-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/ExoideZ-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/ExoideZArea5-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/GameLand-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/IceWorld-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/IgaNinpouchou-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/IgaNinpouchouMangetsujou-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/IssunBoushi-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/KonekoNoDaibouken-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/MoaiNoHihou-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/PachinkoUFO-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/SealOfHades-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/Shindobaddo-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/SkiCommand-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/StoneOfWisdom-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "antxiko/YoukaiYashiki-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "anzaldoivan/dino-crisis-2-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "anzaldoivan/mmx5",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "anzaldoivan/mmx6",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "aosyborg/duckhunt",
      "why": "sem release com binário"
     },
     {
      "repo": "aoxzh/digimon-super-xros-wars-recomp",
-     "why": "poucas estrelas (0)"
+     "why": "poucas estrelas (1)"
+    },
+    {
+     "repo": "aoxzh/DigimonBattleChronicleRecomp",
+     "why": "poucas estrelas (1)"
+    },
+    {
+     "repo": "AP-NJA/KRTDL-Decomp",
+     "why": "sem release com binário"
     },
     {
      "repo": "apexJCL/automodellista-recomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "apexJCL/quantum-redshift-recomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ApfelTeeSaft/OT6-Reconstruction",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "aplumafreak500/DisMKW",
      "why": "sem release com binário"
     },
     {
@@ -436,7 +1009,31 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "ArchiverXP/sncdecomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Ares-Developers/Ares",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "arescentral/antares",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Areshkew/purble-place-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Arfatnaik0/CLN-Pokemon-emerald-voxel-psvita",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Arfatnaik0/CLN-WWE-12-psvita",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "Ariasmaze29819/pc-rpgmaker3-resp",
      "why": "sem release com binário"
     },
     {
@@ -445,7 +1042,7 @@
     },
     {
      "repo": "ArmageddonGames/ZeldaClassic",
-     "why": "sem release com binário"
+     "why": "realidade virtual (Meta Quest / PC VR): fica na seção de VR, não é port de tela comum"
     },
     {
      "repo": "arnaldolima1/gow-ascension-pc",
@@ -456,7 +1053,23 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "AsadSi/twilight-princess-hd-recomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "aschaeffer9/greenscreen-89",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "AshfordFamily/recvx-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Aspirata/transformers-war-for-cybertron-nx",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "astiob/digimon-linkz-client",
      "why": "sem release com binário"
     },
     {
@@ -465,6 +1078,34 @@
     },
     {
      "repo": "asvitkine/wage-engine",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "atasro2/pwaa1",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "atasro2/pwaa2",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "atasro2/pwaa3demo",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "atasro2/sma2",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "athola/qwasm2-rs",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Atomk/ancient-empires-1-decompilation",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "atsb/daikatana-restoration-project",
      "why": "sem release com binário"
     },
     {
@@ -484,8 +1125,36 @@
      "why": "poucas estrelas (0)"
     },
     {
+     "repo": "Aussiemon/Darktide-Source-Code",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Aussiemon/Vermintide-1-Source-Code",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Aussiemon/Vermintide-2-Source-Code",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "automoto/Libre40",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Avenze/ios_reverse_engineering",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Awuwunya/Sonic-3-93-Nov-03",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "AXDOOMER/mochadoom",
      "why": "sem release com binário"
+    },
+    {
+     "repo": "AxioDL/metaforce",
+     "why": "repositório não existe mais"
     },
     {
      "repo": "AYNThorDeveloper/totkonandroid",
@@ -497,6 +1166,10 @@
     },
     {
      "repo": "b3dgs/tyrian-remake",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "b3dllc/burnout2",
      "why": "sem release com binário"
     },
     {
@@ -512,7 +1185,35 @@
      "why": "repositório não existe mais"
     },
     {
+     "repo": "Bamcane/re-plants-vs-zombies",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Bananattack/fflsaga2",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "banatic/acww-decomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "Banderi/Ozymandias_Julius",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "banjo360/bk360",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "banteg/harvest",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "barbaruiva25/fc3-nx",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "basf-c60/sherlock",
      "why": "sem release com binário"
     },
     {
@@ -520,11 +1221,39 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "Batenkaitos-dev/mh2-decomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "bates64/papermario-dx",
      "why": "sem release com binário"
     },
     {
+     "repo": "bbepis/WarbladeSR",
+     "why": "poucas estrelas (0)"
+    },
+    {
      "repo": "BBQGiraffe/OpenNitemare3D",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "beanieaxolotl/shinen-gax-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Bedazzle/Bards-tale",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Bedazzle/EATF",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Bedazzle/Lode-runner",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "beigeceleron/ssb64-dc",
      "why": "sem release com binário"
     },
     {
@@ -534,6 +1263,14 @@
     {
      "repo": "BelmanteGu/RaymanOriginsRecomp",
      "why": "repositório não existe mais"
+    },
+    {
+     "repo": "BelmanteGu/SuperMarioWonderRecomp",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "benbaker76/OpenSWOS",
+     "why": "sem release com binário"
     },
     {
      "repo": "benhoyt/zztgo",
@@ -548,12 +1285,8 @@
      "why": "sem release com binário"
     },
     {
-     "repo": "Bentley734/Blackthorne-SNES-Recomp",
-     "why": "poucas estrelas (0)"
-    },
-    {
-     "repo": "Bentley734/DinoTale-Ultrawide",
-     "why": "poucas estrelas (0)"
+     "repo": "benprew/microprose-shandalar-source",
+     "why": "sem release com binário"
     },
     {
      "repo": "Bentley734/Krustys-Super-Fun-House-PC-Port",
@@ -568,6 +1301,18 @@
      "why": "poucas estrelas (0)"
     },
     {
+     "repo": "BenWenger/FinalFantasyDisassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "berobloom/a2racer2-re",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "beruanglaut-com/backtonature-decompiled",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "bfbbdecomp/bfbb",
      "why": "sem release com binário"
     },
@@ -576,8 +1321,20 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "BgbrhrWatchinOVO/dusklight-ps4",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "bigevilmods/FInal-Fantasy-NSE-Recomp",
      "why": "poucas estrelas (1)"
+    },
+    {
+     "repo": "bigevilmods/World-of-Magic-Starring-Mickey-Mouse",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "biggestsonicfan/stfdecomp",
+     "why": "sem release com binário"
     },
     {
      "repo": "biggestsonicfan/stfdisasm",
@@ -592,7 +1349,31 @@
      "why": "realidade virtual (Meta Quest / PC VR): fica na seção de VR, não é port de tela comum"
     },
     {
+     "repo": "BigSnek9/ShadowRecomp",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "bigyoshi51/1080-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Bingies24/cuttherope-dx",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "bipinkrish/sf2recomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BirchWoodGod/halo2-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "bismurphy/Aironauts-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "bIue9076r/fate-extella-decompilation",
      "why": "sem release com binário"
     },
     {
@@ -604,7 +1385,31 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "blackgamma7/Aidyn",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BlackLabelHQ/SymphonyRecomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "BlackLineInteractive/Driveclub-Port",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BlackLineInteractive/FerrariVirtualRace-MacOS-Port",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BlackLineInteractive/SHO-GTA-VCS-PS2Recomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "blawar/ooot",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "blinry/gish",
      "why": "sem release com binário"
     },
     {
@@ -612,23 +1417,95 @@
      "why": "poucas estrelas (0)"
     },
     {
+     "repo": "Blizz127/Brave-Fencer-Musashi-decomp-port",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Blizz127/parasite-eve-decomp-port",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Blizz127/xenogears-decomp-port",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "blondie7575/ChoplifterReverse",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BLSNCVS/Castlevania-Harmony-of-Despair-Recomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BlueImp78/DKC3-Disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BluePointDigital/jumping-flash-collection",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "BluetufieBugado/GenerationsRecomp-Android-RexGlue",
-     "why": "só na busca do GitHub, poucas estrelas (4)"
+     "why": "só na busca do GitHub, poucas estrelas (5)"
+    },
+    {
+     "repo": "BluetufieBugado/SuperMarioWonderRecomp",
+     "why": "sem release com binário"
     },
     {
      "repo": "bluisblu/cttr",
      "why": "sem release com binário"
     },
     {
+     "repo": "bluisblu/pvz",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "BluRosie/doubutsu-no-mori",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BluRosie/needle-loader-mb",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "blythos/pds-tools",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "bmbelo87/decomp-it-up-NX2",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "bmbelo87/decomp-it-up-Perfect-Collection",
+     "why": "poucas estrelas (2)"
+    },
+    {
      "repo": "bni/orbium",
      "why": "sem release com binário"
     },
     {
-     "repo": "BodbDearg/PsyDoom",
+     "repo": "bogaa/dizProjects",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "bomberhackers/bm64",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Bomberhackers/bm64tsa",
      "why": "sem release com binário"
     },
     {
      "repo": "Bomberhackers/bmhero",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BookerRues9/spy-vs.-spy-static-recomp",
      "why": "sem release com binário"
     },
     {
@@ -648,8 +1525,24 @@
      "why": "poucas estrelas (0)"
     },
     {
+     "repo": "BoroGodo120/bm64-recomp-android",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "brandonrobertz/haunted_house_disassembly",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "brankomatija/BustAGrooveRecompiled-Releases",
      "why": "poucas estrelas (2)"
+    },
+    {
+     "repo": "Brawltendo/Most-Wanted-Vehicles-Decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "break-core/doshin-gc",
+     "why": "sem release com binário"
     },
     {
      "repo": "brecert/ps3disasm",
@@ -664,8 +1557,20 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "BrentDaMage/mcpe-engine",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "brian-oblivion/lsddecomp",
+     "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
+    },
+    {
      "repo": "brianblakely/pokemon-card-game-2-native-port",
-     "why": "poucas estrelas (1)"
+     "why": "poucas estrelas (2)"
+    },
+    {
+     "repo": "brianhuffman/drmario",
+     "why": "sem release com binário"
     },
     {
      "repo": "BrixW/Contra3Recomp",
@@ -676,7 +1581,19 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "bruddog/Tecmo_Super_Bowl_NES_Disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "bruder-grimm/animal_forest_psp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "brunoamador20/fc26-mac-port",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "brunocastello/GPM2-Mac",
      "why": "sem release com binário"
     },
     {
@@ -688,7 +1605,23 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "Bsquo/pcopter_wii",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "bstreiff/tje-disasm",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "btarg/Xash3D-Emscripten",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "BttrDrgn/f-zerox",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "bttrdrgn/homeland",
      "why": "sem release com binário"
     },
     {
@@ -696,11 +1629,43 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "Bubb13/EEex",
+     "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
+    },
+    {
+     "repo": "BuffJesus/FableDecomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "bugix/OpenGGS",
      "why": "sem release com binário"
     },
     {
+     "repo": "burnedpopcorn/UnderTale-Yellow-Decompilation",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BurnoutDecomp/b5-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "BurnoutHints/b5-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Buyukcaglar/PreH2",
+     "why": "poucas estrelas (1)"
+    },
+    {
      "repo": "bylexus/sensitive-js",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Byloth/altair",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Byloth/ts2-retold",
      "why": "sem release com binário"
     },
     {
@@ -708,7 +1673,31 @@
      "why": "port para PS5: o arquivo da release não é um jogo de PC/celular"
     },
     {
+     "repo": "C0mposer/spyro1-reverse-engineering",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "c22dev/mush8",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "C64-Mark/Attack-of-the-Mutant-Camels",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "c99koder/DreamZZT",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "CacaBueno64/ie3ogres",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "cadaver/greenberet-disassembly",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "CadenKalez/DeSCAi4",
      "why": "sem release com binário"
     },
     {
@@ -716,19 +1705,47 @@
      "why": "sem release com binário"
     },
     {
-     "repo": "CaiusCodes/Hexic-HD-XBLA-PC-Recomp",
-     "why": "poucas estrelas (1)"
+     "repo": "Cai1Hsu/re3",
+     "why": "sem release com binário"
     },
     {
-     "repo": "CaiusCodes/Outrun-Online-Arcade-XBLA-PC-Recomp",
-     "why": "poucas estrelas (0)"
+     "repo": "cakehonolulu/Bullseye",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "calamity-inc/GTA-V-Decompiled-Scripts",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "CalebPancake/Taiko-No-Tatsujin-Wii-Ketteiban",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "CallanCampos/Frigate",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "CallocGD/GD-2.206-Decompiled",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "calmsacibis995/crash-ps2",
+     "why": "sem release com binário"
     },
     {
      "repo": "CameronRedmore/Crash-Team-Racing-Turbocharged",
      "why": "sem release com binário"
     },
     {
+     "repo": "CameronStorer/MKDSrust",
+     "why": "poucas estrelas (1)"
+    },
+    {
      "repo": "CamHenlin/ExecutiveMan",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "camila314/gdp",
      "why": "sem release com binário"
     },
     {
@@ -740,12 +1757,36 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "camthesaxman/smb-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "camthesaxman/zelda_oot",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "camthesaxman/zeldaalttp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "camthesaxman/zeldasource",
      "why": "sem release com binário"
     },
     {
+     "repo": "CanavarIT/Banana-Doom",
+     "why": "poucas estrelas (1)"
+    },
+    {
+     "repo": "canersaka/Yakuza-Dead-Souls-EX",
+     "why": "repositório não existe mais"
+    },
+    {
      "repo": "canersaka/Yakuza-Dead-Souls-Recompiled",
      "why": "repositório não existe mais"
+    },
+    {
+     "repo": "CanuckAussieKev/thug2-decomp",
+     "why": "sem release com binário"
     },
     {
      "repo": "capehill/smb",
@@ -756,7 +1797,15 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "caprado/REOF2",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "captainsouthbird/3Mix",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "captainsouthbird/mm4",
      "why": "sem release com binário"
     },
     {
@@ -765,15 +1814,35 @@
     },
     {
      "repo": "CapTiveEel20/civrev-port",
-     "why": "poucas estrelas (0)"
+     "why": "poucas estrelas (1)"
+    },
+    {
+     "repo": "caramelcupcakes842/On-The-Run-2-Decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "caramelcupcakes842/On-The-Run-The-Getaway",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "caramelcupcakes842/On-The-Run-Vegas-Decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Carasas/rush",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "carlhako/puchicarat-recomp",
+     "why": "sem release com binário"
     },
     {
      "repo": "Carolux97/Azura",
      "why": "repositório não existe mais"
     },
     {
-     "repo": "Carolux97/azura-releases",
-     "why": "sem release com binário"
+     "repo": "Carolux97/Gears3-Azura",
+     "why": "repositório não existe mais"
     },
     {
      "repo": "carstene1ns/hota-redux",
@@ -784,8 +1853,28 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "Carter54git/dethrace-ported-to-web",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "cawfee/lsd_decompiled",
+     "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
+    },
+    {
+     "repo": "ccbury/MGSPOStaticRecomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "ccomrade/c1-launcher",
      "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
+    },
+    {
+     "repo": "cdakotabrown/toki1-decomp",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "cdleveille/thug-pc-port",
+     "why": "poucas estrelas (0)"
     },
     {
      "repo": "cdlewis/snowboardkids-decomp",
@@ -812,6 +1901,10 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "CelestialAmber/nddemo",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "CelestialAmber/shiren",
      "why": "sem release com binário"
     },
@@ -820,7 +1913,27 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "CelestialAmber/tokimemo",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Cellenseres/Lufia2Decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Cellenseres/Lufia2SNESRecompf",
+     "why": "repositório não existe mais"
+    },
+    {
      "repo": "celophi/lom-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "celophi/so3-decomp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "celsowm/vf2-decomp",
      "why": "sem release com binário"
     },
     {
@@ -832,15 +1945,43 @@
      "why": "port para Nintendo Switch: o arquivo da release não é um jogo de PC/celular"
     },
     {
+     "repo": "Cesarus85/Tiberian-Dawn-for-Android-and-Meta-Quest",
+     "why": "realidade virtual (Meta Quest / PC VR): fica na seção de VR, não é port de tela comum"
+    },
+    {
      "repo": "ceva24/gift-grabber",
      "why": "sem release com binário"
     },
     {
-     "repo": "cgpartlow/Links2004-XBERecomp",
-     "why": "poucas estrelas (1)"
+     "repo": "chadpaulson/missile-command",
+     "why": "sem release com binário"
     },
     {
-     "repo": "chadpaulson/missile-command",
+     "repo": "chameleontwistret/chameleontwist2v1.0-jp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "chameleontwistret/chameleontwistv1.0-jp",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ChanceTimeGame/marioparty3",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ChanseyIsTheBest/culdcept-nx",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ChanseyIsTheBest/kameo-nx",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ChanseyIsTheBest/katamari-nx",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "ChanseyIsTheBest/rr6-nx",
      "why": "sem release com binário"
     },
     {
@@ -848,11 +1989,31 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "Chaos81/nhl94-disassembly",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "ChaosTheory1075/mp3-ps5",
      "why": "port para PS5: o arquivo da release não é um jogo de PC/celular"
     },
     {
+     "repo": "ChaosTheory1075/sh-ps5",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "chaotix359/Super-Hang-On-Ultimate",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "CharlesAverill/sm-3ds",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "Charlese2/sgr",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "charlieduzstuf/pokesword",
      "why": "sem release com binário"
     },
     {
@@ -864,7 +2025,31 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "chasem-dev/sms-switch",
+     "why": "repositório não existe mais"
+    },
+    {
+     "repo": "chasmlol/excitebike64",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "Chebestia/dispatch-tv-port",
+     "why": "poucas estrelas (0)"
+    },
+    {
+     "repo": "cheemu21/plumber-racer-2",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "CheffCorleOne/wolf2009-sp",
+     "why": "poucas estrelas (1)"
+    },
+    {
      "repo": "chermenin/REminiscence",
+     "why": "sem release com binário"
+    },
+    {
+     "repo": "cheviman/segasonic-decomp",
      "why": "sem release com binário"
     },
     {
@@ -872,8 +2057,16 @@
      "why": "sem release com binário"
     },
     {
+     "repo": "cheviman/tmntarcade-decomp",
+     "why": "sem release com binário"
+    },
+    {
      "repo": "chihirobelmo/FalconBMS-Alternative-Launcher",
      "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
+    },
+    {
+     "repo": "chiikabu/the-browsing-of-isaac",
+     "why": "sem release com binário"
     },
     {
      "repo": "ChildrenOfUr/CoU_Server",
@@ -897,1186 +2090,6 @@
     },
     {
      "repo": "Chiuauaa/oot-pc-recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "chrisking1981/sly1-recomp",
-     "why": "repositório não existe mais"
-    },
-    {
-     "repo": "ChrisNonyminus/hmawl",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "chrissotraidis/ballpad",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "chrissotraidis/bellpad",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "chrissotraidis/galaxypad",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "chrissotraidis/maskpad",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "chrissotraidis/ottsel",
-     "why": "só na busca do GitHub, poucas estrelas (10)"
-    },
-    {
-     "repo": "chrissotraidis/projectreach",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "chrissotraidis/snappad",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ChristopherDrum/pez",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "chronic8000/WaveRace64Recompiled",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ClassicUO/ClassicUO",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "clienthax/VirtueOS",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "clientverify/tetrinet",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "clover-moe/lilium-arena-classic",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "clover-moe/lilium-salvation",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ClydeyEXE/uc2-recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cMc292/GOWA_cMc_OmniPort",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "Coaltergeist/goldensun-decomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cobbpg/kye-c64",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "CoBinee/akalabeth-pyxel",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "CoBinee/tinytrek-pyxel",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "codefool/ClassicStarTrek",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "codepdbh/el-chavo-kart-android",
-     "why": "só na busca do GitHub, poucas estrelas (5)"
-    },
-    {
-     "repo": "codepdbh/PSPRecomp-PES2013-Android",
-     "why": "só na busca do GitHub, poucas estrelas (4)"
-    },
-    {
-     "repo": "cognitivegears/DungeonsOfDaggorath",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "colinleroy/a2tools",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "CollapseLauncher/Collapse",
-     "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
-    },
-    {
-     "repo": "collinsmith/riiablo",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "colobot/colobot",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "commandojs/CommandoJS",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "compilersoftware/babaliba",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "conhlee/rhf",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "coole42-pixel/BullyRecomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "coolpup/jewelthief",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "corpsofengineers/ffed3d",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "CorrieDivitt/Cool-Boarders-2-recomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "cosmicr/anotherx16",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cosmicr/startrek1971",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Coz-0/smo-recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cpressland/tpw-recomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "crabinacrabic/BadCompanyRecomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "crabinacrabic/VivaPinataRecomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cricri-pingouin/SliLights",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "cricri-pingouin/SliLumns",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "cricri-pingouin/SliPeg",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "cricri-pingouin/SliSame",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "cricri-pingouin/SliTris",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "crowded-street/3s-decomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "crummy/dopewars-palm-os",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cruxxxxxx/gdx-3ds",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "crystalisdisassembly/crystalisdisassembly",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "csabahruska/lambdacube-stunts",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cuberite/cuberite",
-     "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
-    },
-    {
-     "repo": "CubicMC/cubic-server",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cubosphere/cubosphere-code",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cultofblue/MKTrilogyN64Recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cultofblue/mmpr-movie-gg2pc",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cultofblue/mmpr-movie-snes2pc",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cutarev/sh2-nx",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cutarev/sh3-nx",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyberjunk/meridian59-dotnet",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Cybertwip/PepsiMan",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyneprepou4uk/Captain-Tsubasa-2-English-Translation",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyneprepou4uk/NES-Games-Disassembly",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyxx/another_js",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyxx/bermuda",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyxx/blues",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyxx/f2bgl",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyxx/hugo_js",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyxx/linyaga",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyxx/prehistorik_js",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyxx/rawgl",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "cyxx/REminiscence",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dabadab/wizardofwor",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "daleharvey/pacman",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dalerank/Akhenaten",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dalerank/caesaria-game",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dalves408/CounterStrikeXB",
-     "why": "poucas estrelas (0)"
-    },
-    {
-     "repo": "dalves408/nbaunrivaledrc",
-     "why": "poucas estrelas (0)"
-    },
-    {
-     "repo": "dalves408/redcard2003recomp",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "damiencarol/openredalert",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Dandaman955/Flicky-Disassembly",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Danidark12/ValkyrieRecomp",
-     "why": "poucas estrelas (0)"
-    },
-    {
-     "repo": "danielgomesvieira2000/mister-mosquito-pc",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "danielgomesvieira2000/soulcalibur-recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "DanJP2016/Sea-Wolf",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dannye/pokered-gbc",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dantheman11294/GGA-Recomp",
-     "why": "repositório não existe mais"
-    },
-    {
-     "repo": "DarioSamo/sm64rt",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "darkf/darkfo",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "DarkflameUniverse/DarkflameServer",
-     "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
-    },
-    {
-     "repo": "Darkluiside305/Extreme-G-2-Recompilation-",
-     "why": "repositório não existe mais"
-    },
-    {
-     "repo": "DarkRTA/rb3",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "darkuni/alien-crush-returns-recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "daurosk/totk-recomp-multiplayer",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "davewongillies/elitegl",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Davidebyzero/Snipes",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "DavidSM64/Diddy-Kong-Racing",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dbalatoni13/nfsmw",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ddevault/TrueCraft",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "deathkiller/jazz2-native",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "DEBARSHI-SARKAR/nfsmw-recomp-android",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "decompals/ido-static-recomp",
-     "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
-    },
-    {
-     "repo": "deivid22srk/DKC2-Android-Port",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "deivid22srk/Forza-Android",
-     "why": "só na busca do GitHub, poucas estrelas (4)"
-    },
-    {
-     "repo": "deivid22srk/redahm-android",
-     "why": "só na busca do GitHub, poucas estrelas (5)"
-    },
-    {
-     "repo": "deivid22srk/SavageWindRecomp-Android",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "denix666/shamus",
-     "why": "poucas estrelas (0)"
-    },
-    {
-     "repo": "denzi-gh/crashwoc-decomp-gc",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "denzi-gh/crashwoc-decomp-ps2",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dev-camo/project-lucid",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "devall96/TempleFrog",
-     "why": "poucas estrelas (0)"
-    },
-    {
-     "repo": "DevOldSchool/conkers-bfd-recomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "devpack/mayhem",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dgcole/noctis-iv-lr",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dguillot-gh/phantom-hourglass-recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Dhebug/Encounter",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Dhebug/Encounter-BASIC-version-",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "digitall/scummvm-deskadv",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dionyziz/canvas-tetris",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Dizgruntled/Dizgruntled",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "djanice1980/VF4-Final-Tuned-Rev-B-Recomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "djsaunde/1080-decomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "djsaunde/glover-decomp-1",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "doldecomp/brawl",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "doldecomp/gnt4",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "doldecomp/melee",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "doldecomp/mkdd",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "doldecomp/mkw",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "doldecomp/ogws",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "doldecomp/sms",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "doldecomp/sonicriders",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "doldecomp/ttyd",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Dooder64/wave-race-64-vr",
-     "why": "realidade virtual (Meta Quest / PC VR): fica na seção de VR, não é port de tela comum"
-    },
-    {
-     "repo": "dorkster/freeblocks",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dos-ise/settlers-remake",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "dougchansan/pkmn-colosseum",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "DouglasMeyer/minesweeper",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dpt/The-Great-Escape",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "DR-89/time-crisis-vr",
-     "why": "realidade virtual (Meta Quest / PC VR): fica na seção de VR, não é port de tela comum"
-    },
-    {
-     "repo": "DragonautMk/FFTA-DE-ReBuild",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "Drahsid/ffvii",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Drahsid/gauntlet-legends",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Drahsid/mischief-makers",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "draxinar/ouo",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Dream-Atelier/kl-eod-decomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dreamingmoths/memory-of-alessa",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dreamingmoths/mirror-of-alessa",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "DrEvil-TitaniumHelix/MegaTraveller-Remaster",
-     "why": "poucas estrelas (0)"
-    },
-    {
-     "repo": "DrEvil-TitaniumHelix/silver-machine",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "Dringgstein/Commander-Genius",
-     "why": "repositório não existe mais"
-    },
-    {
-     "repo": "DrKylstein/nes-caves",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "DropSonic0/Sonic-Mania-Decompilation",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "DrummingBird1/gow-psp-recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Drunella/bt3-easyflash",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Drunella/codc-easyflash",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Druthulu/BFM-decomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "DuckyNerdball/BioShock2360ProductRelease",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "ducvd89/Bloodborne-android-rebuild-tool",
-     "why": "port para ferramenta (prepara os arquivos do port de Android): o arquivo da release não é um jogo de PC/celular"
-    },
-    {
-     "repo": "dulsi/btbuilder",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dulsi/thrust",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "dxx-rebirth/dxx-rebirth",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Dyotson/RecompiledHaloReach",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ebassett/taipan",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Echelon9/mechcommander2-open",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Ecstatic-Magician/PersonaDancingRecomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "Eebit/fe11-us",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "eguneys/supaxl",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Eladerino/JetSetRadioFuture-Unleashed-NX",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ElakaSnarne/WinTex",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ElevenGiants/eleven-server",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "elifoot98web/elifoot98web",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ellisonleao/clumsy-bird",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "elprogramadorloco-arch/asuka100-recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "elripalda/adventure-pants-recomp",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "elripalda/gta4-ps5",
-     "why": "port para PS5: o arquivo da release não é um jogo de PC/celular"
-    },
-    {
-     "repo": "elripalda/mlb2k7-recomp",
-     "why": "poucas estrelas (0)"
-    },
-    {
-     "repo": "EltaleLibrarian/SotE",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "emabolo/sst25th",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "emabolo/superstartrek",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "emanuelcnjunior/Mighty-Morphin-Power-Rangers---The-Movie-Recomp",
-     "why": "poucas estrelas (0)"
-    },
-    {
-     "repo": "emeric-martineau/openjill",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Emil007/Project-Sunburn",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "emileb/d3es-multithread",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "emrah1818/dw2-pc-port",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "enderandrew/sm_rewrite",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "endercodezz/P3P3DS",
-     "why": "port para Nintendo 3DS: o arquivo da release não é um jogo de PC/celular"
-    },
-    {
-     "repo": "engage-pc-recomp/engage-pc-recomp",
-     "why": "repositório não existe mais"
-    },
-    {
-     "repo": "enriquesomolinos/DreeRally",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Entroper/FF1Disassembly",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Entroper/ff1snes",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "EOP-Labs/M2TWEOP-library",
-     "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
-    },
-    {
-     "repo": "ErasedSin/WARRIORS-OF-ROCK-Erased-Reboot-Version",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "ergonomy-joe/HELLRAIDER",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ergonomy-joe/supercopter_decompiled",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ergonomy-joe/u4-decompiled",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ergonomy-joe/u6-decompiled",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "erikomis/infamous1-recomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "erikomis/pes2013-recomp",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "erikomis/resistance-recomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "erikomis/resistance2-recomp",
-     "why": "poucas estrelas (0)"
-    },
-    {
-     "repo": "erikomis/resistance3-recomp",
-     "why": "poucas estrelas (0)"
-    },
-    {
-     "repo": "EstebanPdN/legend-of-doom-3ds",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "EstebanPdN/mario-kart-64-3ds",
-     "why": "port para Nintendo 3DS: o arquivo da release não é um jogo de PC/celular"
-    },
-    {
-     "repo": "EstebanPdN/zelda-alttp-3ds",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "EstebanPdN/zelda-tmc-3ds",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ethan4love/psx-recomp-port",
-     "why": "repositório não existe mais"
-    },
-    {
-     "repo": "ethannicholas/mariokartdd-recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ethteck/kh1",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ethteck/pokemonsnap",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "etlegacy/etlegacy",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "eukara/freecs",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "eukara/freehl",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Evenball-8bit/CaptainComic",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Evenball-8bit/City_Connection",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Evenball-8bit/CrystalMines",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Evenball-8bit/Elevator_Action",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Evenball-8bit/Pesterminator",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Evenball-8bit/RAID2020",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Evenball-8bit/SecretScout",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "everything8215/ff2",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "everything8215/ff3",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "everything8215/ff4",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "everything8215/ff5",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "everything8215/ff6",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "EvolutionRTS/Evolution-RTS",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "exult/exult",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fabiensanglard/Another-World-Bytecode-Interpreter",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fabiensanglard/chocolate_duke3D",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fabioap-cpu/Burnout-Revenge-Recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fabioap-cpu/Forza-Horizon-2-Recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fabioap-cpu/SoulBlade_Recomp",
-     "why": "repositório não existe mais"
-    },
-    {
-     "repo": "fabioap-cpu/Tekken3Recomp",
-     "why": "repositório não existe mais"
-    },
-    {
-     "repo": "fabioap-cpu/WWF-SmackDown-2-Recomp",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "Fable2Recomp/Fable2Recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Faderz48/40-Winks-PC-Port",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "falltergeist/falltergeist",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Fantaskink/SOTC",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "FermataRest/Ninja-s-Dawn-A-Ninja-Gaiden-2-Recompilation-Project",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fesh0r/newkind",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "FGRE/libnpengine",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fgsfds/BuildLauncher",
-     "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
-    },
-    {
-     "repo": "fgsfdsfgs/openmw",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Fissuras/classickong",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Fissuras/tf4r",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fist-in/POW-Recompiled",
-     "why": "repositório não existe mais"
-    },
-    {
-     "repo": "floooh/pacman.c",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "floooh/pacman.zig",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "FluXy/SMC",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fmil95/soul-re",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fofix/fofix",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ford442/Halloween3D",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "ForNeVeR/O21",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fr3dsp/Leftovers-Decomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "frandallfarmer/neohabitat",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "FreeAllegiance/Allegiance",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "FreeCol/freecol",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "frknue/tekken-recomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "FT775/fe8-pc-port",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "fungalspores/prototype-switch",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "FunkinCrew/Funkin",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "furrykef/pacman",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "fuzzybark/AkujiTheHeartlessRecomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "FuzzynessUK/Quest64-Recomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "gabbycat4/ContraRecomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "gabbycat4/DD2Recomp",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "GabeRealB/parasite-eve-2-decomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Gabriel-TwoBits/crash2-pc",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "GalaxyNostalgia/Outbreak-decomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "gameblabla/CSE2",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "gamejs/newutopia",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "gascarcella/ddcb-pc_port",
-     "why": "poucas estrelas (1)"
-    },
-    {
-     "repo": "gasparegas/tkdr-recomp",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "gborp/back-to-nature-c64-remake",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "gcsmith/Pilotwings64Recomp",
-     "why": "repositório não existe mais"
-    },
-    {
-     "repo": "gcsmith/Superman64Recomp",
-     "why": "repositório não existe mais"
-    },
-    {
-     "repo": "gemrb/gemrb",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "germanalexis999/top-gear-overdrive-n64-native-pc-port",
-     "why": "poucas estrelas (2)"
-    },
-    {
-     "repo": "ggdrn/KH-DAYS-VITA",
-     "why": "port para PS Vita: o arquivo da release não é um jogo de PC/celular"
-    },
-    {
-     "repo": "Gillou68310/DukeNukemZeroHour",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "GiovanH/unofficial-homestuck-collection",
-     "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
-    },
-    {
-     "repo": "glinesbdev/mh3u-port",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "glKarin/glquake2wayland4nemo",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "GlPortal/glPortal",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "Gnomescroll/Gnomescroll",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "gnu-lorien/crack-attack",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "GodkuHacking/Dragon-Ball-Legends",
-     "why": "não é um jogo (launcher, ferramenta, emulador ou servidor)"
-    },
-    {
-     "repo": "goldeneye-source/ges-code",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "GoldieLeGenie/DQIV-Recompiled",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "gondur/cartlife_src",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "gondur/dungeons-of-daggorath",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "gondur/ReDMCSB_Release2",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "gondur/Telengard",
-     "why": "sem release com binário"
-    },
-    {
-     "repo": "gondur/ult3src",
      "why": "sem release com binário"
     }
    ],

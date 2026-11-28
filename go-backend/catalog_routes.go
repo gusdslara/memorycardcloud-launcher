@@ -5,7 +5,9 @@ import (
 	"log"
 	"os"
 	"strings"
+	"time"
 
+	"go-backend/handlers"
 	"go-backend/internal/catalog"
 
 	"github.com/gofiber/fiber/v2"
@@ -39,6 +41,21 @@ func mountCatalog(app *fiber.App, admin fiber.Router) {
 	if !strings.EqualFold(os.Getenv("CATALOG_SCRAPER"), "false") {
 		go svc.Run(context.Background())
 	}
+	// "Novidades": ports a deploy added to the official catalog (checked after the scraper resolved
+	// their releases, then every 30 min)
+	go func() {
+		time.Sleep(3 * time.Minute)
+		for {
+			items := svc.NewsItems()
+			infos := make([]handlers.CatalogPortInfo, 0, len(items))
+			for _, it := range items {
+				infos = append(infos, handlers.CatalogPortInfo{ID: it.ID, Name: it.Name, Game: it.Game, Console: it.Console,
+					PortType: it.PortType, Repo: it.Repo, Cover: it.Cover, Sizes: it.Sizes})
+			}
+			handlers.SyncCatalogNews(infos)
+			time.Sleep(30 * time.Minute)
+		}
+	}()
 
 	// Large files are streamed by Fiber (Range requests supported), never buffered.
 	app.Get("/api/catalog/mirror/:id/:platform", func(c *fiber.Ctx) error {

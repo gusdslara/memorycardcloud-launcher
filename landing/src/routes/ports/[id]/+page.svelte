@@ -3,6 +3,7 @@
   import { goto } from "$app/navigation";
   import PortReviews from "$lib/components/PortReviews.svelte";
   import PortComments from "$lib/components/PortComments.svelte";
+  import PortVersions from "$lib/components/PortVersions.svelte";
   import { optionLabel, reportsLine } from "$shared/services/reviewsApi.ts";
   import ItemArt from "$shared/components/ItemArt.svelte";
   import type { SupportedPlatform } from "$shared/types/ports";
@@ -14,6 +15,8 @@
   import SubscribeCallout from "$lib/components/SubscribeCallout.svelte";
   import { coverArt } from "$shared/art";
   import GameDetails from "$shared/components/GameDetails.svelte";
+  import { analyzeGameNeeds } from "$shared/services/gameNeeds.ts";
+  import { estimateInstallSize, formatApproxBytes } from "$shared/data/installSize.ts";
 
   let { data } = $props();
   const port = $derived(portById.get(data.id)!);
@@ -27,7 +30,25 @@
   let platform = $state<SupportedPlatform>("windows");
   onMount(() => (platform = detectPlatform()));
   const req = $derived(port.romRequirements);
+  // Tipo de arquivo, formatos, região e se dá para apagar o original (mesma análise do app)
+  const needs = $derived(analyzeGameNeeds(port));
+  const KEY_NAMES: Record<string, string> = {
+    "switch-prod-keys": "prod.keys do seu Switch",
+    "switch-title-keys": "title.keys do seu Switch",
+    "3ds-aes-keys": "aes_keys.txt do seu 3DS",
+    "ps1-bios": "BIOS do PS1",
+    "ps2-bios": "BIOS do PS2",
+    "ps3-firmware": "Firmware do PS3",
+    "saturn-bios": "BIOS do Saturn",
+    "segacd-bios": "BIOS do Sega CD",
+    "dc-boot": "BIOS do Dreamcast",
+  };
+  const REGION_PT: Record<string, string> = { USA: "EUA", Europe: "Europa", Japan: "Japão", Korea: "Coreia", Asia: "Ásia" };
   const osList = $derived(port.supportedOs.map((o) => PLATFORM_NAME[o] ?? o));
+  // Espaço estimado depois de instalado no sistema escolhido: port (release ao vivo) + arquivos do jogo
+  const sizePlatform = $derived(port.supportedOs.includes(platform) ? platform : port.supportedOs[0]);
+  const livePlat = $derived(sizePlatform ? $live[port.id]?.platforms?.[sizePlatform] : undefined);
+  const size = $derived(sizePlatform ? estimateInstallSize(port, sizePlatform, livePlat?.size, livePlat?.assetName) : null);
 </script>
 
 <svelte:head>
@@ -103,12 +124,45 @@
       <section class="card card-lg stack-sm" aria-labelledby="req-title">
         <h2 id="req-title" class="section-title">O que você precisa</h2>
         <p>{req.fileDescription}.</p>
+        <dl class="needs">
+          <div><dt>Arquivo do jogo</dt><dd>{needs.kindLabel}</dd></div>
+          {#if size && sizePlatform}
+            <div>
+              <dt>Espaço depois de instalado</dt>
+              <dd title="{size.gameNote}. O port {livePlat?.size ? 'pelo tamanho da release' : 'pelo tamanho típico'}.">
+                {formatApproxBytes(size.totalBytes)} no {PLATFORM_NAME[sizePlatform] ?? sizePlatform}
+                <span class="fine">(port {formatApproxBytes(size.portBytes)} + jogo {formatApproxBytes(size.gameBytes)}, estimativa)</span>
+              </dd>
+            </div>
+          {/if}
+          {#if needs.kind !== "none"}
+            <div>
+              <dt>Formatos aceitos</dt>
+              <dd class="cluster exts">
+                {#each needs.formats as f}<code class="tag">{f}</code>{/each}
+                {#each needs.unsupported as f}<code class="tag" style="text-decoration: line-through; opacity: 0.7" title="Não funciona">{f}</code>{/each}
+              </dd>
+            </div>
+            <div>
+              <dt>Região</dt>
+              <dd>
+                {needs.regionLabel}{needs.regionGuess ? " (padrão dos ports de N64)" : ""}
+                {#each needs.excludedRegions as r}<span class="badge badge-warn" style="margin-left: 0.4rem">{REGION_PT[r] ?? r} não funciona</span>{/each}
+              </dd>
+            </div>
+          {/if}
+          {#if needs.version || needs.serials.length}
+            <div><dt>Versão</dt><dd>{[needs.version, ...needs.serials].filter(Boolean).join(" · ")}</dd></div>
+          {/if}
+          {#if needs.keys.length}
+            <div><dt>Chaves e BIOS</dt><dd>{needs.keys.map((k) => KEY_NAMES[k] ?? k).join(", ")} (o app guarda e aplica)</dd></div>
+          {/if}
+        </dl>
+        <p class="notice {needs.keep === 'discard-after-setup' || needs.keep === 'nothing' ? 'notice-success' : 'notice-warn'}">
+          <strong>{needs.keepTitle}.</strong> {needs.keepDetail}
+        </p>
+        {#each needs.notes as n}<p class="fine">{n}</p>{/each}
         {#if req.instructions}<p class="muted">{req.instructions}</p>{/if}
-        {#if req.extensions?.length}
-          <p class="cluster exts">
-            {#each req.extensions as ext}<code class="tag">{ext}</code>{/each}
-          </p>
-        {/if}
         <p class="fine">Use somente cópias de jogos que você possui. Não fornecemos ROMs nem arquivos de jogos.</p>
       </section>
 
@@ -121,6 +175,8 @@
         </ol>
       </section>
 
+      {#if port.release}<PortVersions portId={port.id} bind:platform />{/if}
+
       <PortReviews {port} {options} />
       <PortComments portId={port.id} portName={port.name} />
       <SubscribeCallout context="port" game={port.projectName} />
@@ -129,6 +185,20 @@
 </article>
 
 <style>
+  .needs {
+    display: grid;
+    gap: 0.6rem 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    margin: 0;
+  }
+  .needs dt {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .needs dd {
+    margin: 0.15rem 0 0;
+    color: var(--ink);
+  }
   .txt {
     min-width: 0;
   }

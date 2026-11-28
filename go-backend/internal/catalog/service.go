@@ -185,6 +185,8 @@ type Service struct {
 
 	syncJobs bool // tests: RescrapeItem waits for the job
 
+	versions versionCache // GitHub release lists for the versions endpoint (versions.go)
+
 	respMu   sync.RWMutex
 	response []byte
 	respETag string
