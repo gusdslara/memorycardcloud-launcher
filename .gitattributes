@@ -1,6 +1,22 @@
+# Normalise line endings: LF in the repository and on checkout (Linux/macOS/CI),
+# CRLF only for Windows-only scripts.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
 # Scripts que rodam na VPS/containers Linux precisam de LF mesmo vindo do Windows
 *.sh text eol=lf
 gradlew text eol=lf
 deploy/* text eol=lf
 docker-compose*.yml text eol=lf
 .dockerignore text eol=lf
+
+# Binaries
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
+*.jks binary
+*.webp binary
+*.woff2 binary
