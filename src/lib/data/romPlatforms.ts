@@ -133,7 +133,7 @@ const OPS: Record<ConversionOp, Omit<ConversionOption, "op">> = {
   "extract-archive": { label: "Extrair", produces: "folder", tool: "native", description: "Extrai o conteúdo do arquivo compactado para uma pasta ao lado." },
   "n64-to-z64": { label: "Converter para .z64", produces: "z64", tool: "native", description: "Troca a ordem dos bytes (.v64/.n64 → .z64 big endian), formato que os ports de N64 pedem." },
   "xbox360-iso-to-god": { label: "ISO → GOD", produces: "god", tool: "iso2god", description: "Games on Demand para o Xbox 360 desbloqueado (copie a pasta do Title ID para Content/0000000000000000)." },
-  "xbox-iso-extract": { label: "Extrair ISO para pasta", produces: "folder", tool: "extract-xiso", description: "Extrai a ISO (XDVDFS) para uma pasta com default.xex / default.xbe." },
+  "xbox-iso-extract": { label: "ISO → pasta (XEX/XBE)", produces: "folder", tool: "extract-xiso", description: "Extrai a ISO (XDVDFS) para uma pasta com default.xex / default.xbe (Xenia, recomps, console com dashboard)." },
   "xbox-folder-to-iso": { label: "Pasta → ISO", produces: "iso", tool: "extract-xiso", description: "Cria uma ISO de Xbox a partir da pasta extraída." },
   "disc-to-chd-cd": { label: "Converter para CHD", produces: "chd", tool: "chdman", description: "CHD sem perdas (CD): ocupa bem menos espaço e roda no DuckStation, PCSX2, Flycast e outros." },
   "disc-to-chd-dvd": { label: "Converter para CHD", produces: "chd", tool: "chdman", description: "CHD sem perdas (DVD): ocupa menos espaço e roda no PCSX2 e PPSSPP." },
@@ -147,6 +147,26 @@ const OPS: Record<ConversionOp, Omit<ConversionOption, "op">> = {
   "nsz-to-nsp": { label: "Descomprimir", produces: "nsp", tool: "nsz", description: "NSZ → NSP / XCZ → XCI. Precisa do prod.keys em ~/.switch." },
   "nsp-to-nsz": { label: "Comprimir", produces: "nsz", tool: "nsz", description: "NSP → NSZ / XCI → XCZ sem perdas. Precisa do prod.keys em ~/.switch." },
   "iso-extract": { label: "Extrair ISO para pasta", produces: "folder", tool: "7zip", description: "Extrai a ISO (ISO 9660/UDF) para uma pasta. PS3: use uma ISO descriptografada." },
+  "xbox360-god-to-iso": { label: "GOD → ISO", produces: "iso", tool: "native", description: "Remonta a ISO (XISO) a partir das partes DataNNNN do Games on Demand. Abre no Xenia e no extract-xiso." },
+  "snes-remove-header": { label: "Remover cabeçalho (.sfc)", produces: "sfc", tool: "native", description: "Tira os 512 bytes de cabeçalho de copiadora do .smc. Ports, patches e hacks pedem a ROM sem cabeçalho." },
+  "xbox-iso-rebuild": { label: "Otimizar ISO (XISO)", produces: "iso", tool: "extract-xiso", description: "Recria a ISO só com a partição do jogo (sem a de vídeo e o espaço vazio): bem menor, roda no Xenia, xemu e console." },
+  "gc-wii-extract": { label: "Extrair arquivos do disco", produces: "folder", tool: "dolphin-tool", description: "Extrai o sistema de arquivos (sys + files) para pasta: mods, traduções e ports que leem os arquivos do jogo." },
+  "switch-extract-romfs": { label: "Extrair romfs e exefs", produces: "folder", tool: "nstool", description: "Extrai exefs (código) e romfs (dados) do NCA de programa. Para mods (atmosphere/contents), ports e ferramentas. Precisa do prod.keys em ~/.switch." },
+  "3ds-extract-romfs": { label: "Extrair romfs e exefs", produces: "folder", tool: "ctrtool", description: "Extrai exefs, romfs e exheader.bin (mods LayeredFS, ports e traduções). A ROM precisa estar descriptografada." },
+  "3ds-cia-to-cci": { label: "CIA → CCI (.3ds)", produces: "3ds", tool: "makerom", description: "Converte o CIA em imagem de cartucho .3ds para rodar direto no Azahar sem instalar." },
+  "3ds-cci-to-cia": { label: "CCI → CIA", produces: "cia", tool: "makerom", description: "Converte o .3ds/.cci em CIA para instalar no 3DS desbloqueado (FBI) ou no Azahar." },
+  "ps1-to-pbp": { label: "Converter para EBOOT (.pbp)", produces: "pbp", tool: "psxpackager", description: "EBOOT .pbp comprimido: roda no PSP, PS Vita (Adrenaline), PS Classic e DuckStation." },
+  "pbp-to-cue": { label: "PBP → CUE/BIN", produces: "cue", tool: "psxpackager", description: "Extrai o disco (ou discos) do EBOOT para CUE + BIN, que depois vira CHD." },
+  "ps3-iso-extract": { label: "ISO → pasta (PS3_GAME)", produces: "folder", tool: "ps3iso", description: "Extrai a ISO descriptografada para a pasta do jogo (PS3_GAME, PS3_DISC.SFB) que o RPCS3 instala." },
+  "ps3-folder-to-iso": { label: "Pasta → ISO", produces: "iso", tool: "ps3iso", description: "Cria a ISO de PS3 a partir da pasta do jogo (formato do webMAN / multiMAN e do RPCS3)." },
+  "psn-pkg-extract": { label: "Extrair PKG", produces: "folder", tool: "pkg2zip", description: "Extrai o PKG da PSN para pasta. PS Vita: informe a licença zRIF; PSP e PS1 não precisam." },
+  "wiiu-folder-to-wua": { label: "Pasta → WUA", produces: "wua", tool: "zarchive", description: "Compacta code/content/meta em um único .wua (formato do Cemu, menor e mais fácil de mover)." },
+  "wua-extract": { label: "WUA → pasta", produces: "folder", tool: "zarchive", description: "Extrai o .wua de volta para pastas (mods e ferramentas que precisam dos arquivos soltos)." },
+};
+
+/** Ops that take an extra value from the user (shown as a text field). */
+export const OP_EXTRA: Partial<Record<ConversionOp, { label: string; placeholder: string; optional: boolean }>> = {
+  "psn-pkg-extract": { label: "Licença zRIF (só PS Vita)", placeholder: "KO5ifR1dQ+eHBl…", optional: true },
 };
 
 export function conversionOption(op: ConversionOp): ConversionOption {
@@ -162,8 +182,10 @@ export function conversionsFor(item: IdentifiedFile): ConversionOption[] {
   if (item.formatKind === "archive") ops.push("extract-archive");
   if (p === "n64" && (f === "v64" || f === "n64")) ops.push("n64-to-z64");
   if ((p === "xbox360" || p === "xbox") && !item.isDir && ["iso", "bin", "img"].includes(ext)) {
-    ops.push("xbox-iso-extract", "xbox360-iso-to-god");
+    ops.push("xbox-iso-extract", "xbox360-iso-to-god", "xbox-iso-rebuild");
   }
+  if (f === "god") ops.push("xbox360-god-to-iso");
+  if (p === "snes" && ["smc", "sfc", "swc", "fig"].includes(ext) && item.sizeBytes % 1024 === 512) ops.push("snes-remove-header");
   if ((p === "xbox360" || p === "xbox") && item.isDir && (f === "xex-folder" || f === "xbe-folder")) ops.push("xbox-folder-to-iso");
   if (["ps1", "saturn", "segacd", "dreamcast", "pce"].includes(p ?? "") && ["cue", "gdi", "iso", "bin", "img", "cdi"].includes(ext) && ext !== "cdi") {
     ops.push("disc-to-chd-cd");
@@ -182,12 +204,30 @@ export function conversionsFor(item: IdentifiedFile): ConversionOption[] {
   if ((p === "gamecube" || p === "wii") && !item.isDir) {
     if (f !== "rvz") ops.push("gc-wii-to-rvz");
     if (f !== "iso" || item.flags.includes("nkit")) ops.push("gc-wii-to-iso");
+    ops.push("gc-wii-extract");
   }
   if (p === "switch") {
     if (ext === "nsz" || ext === "xcz") ops.push("nsz-to-nsp");
     if (ext === "nsp" || ext === "xci") ops.push("nsp-to-nsz");
+    if (["nsp", "xci", "nca"].includes(ext)) ops.push("switch-extract-romfs");
   }
-  if (p === "ps3" && ext === "iso") ops.push("iso-extract");
+  if (p === "3ds" && !item.isDir && ["3ds", "cci", "cxi", "cia"].includes(ext)) {
+    ops.push("3ds-extract-romfs");
+    if (ext === "cia") ops.push("3ds-cia-to-cci");
+    if (ext === "3ds" || ext === "cci") ops.push("3ds-cci-to-cia");
+  }
+  if (p === "ps1" && !item.isDir) {
+    if (["cue", "iso", "img", "chd"].includes(ext) || (ext === "bin" && item.formatKind === "disc")) ops.push("ps1-to-pbp");
+    if (ext === "pbp") ops.push("pbp-to-cue");
+  }
+  if (p === "ps3" && ext === "iso") ops.push("ps3-iso-extract", "iso-extract");
+  if (p === "ps3" && item.isDir && f === "ps3-folder") ops.push("ps3-folder-to-iso");
+  if ((p === "psp" || p === "ps2") && ext === "iso") ops.push("iso-extract");
+  if (ext === "pkg" && ["psvita", "psp", "ps1"].includes(p ?? "")) ops.push("psn-pkg-extract");
+  if (p === "wiiu") {
+    if (item.isDir && f === "game-folder") ops.push("wiiu-folder-to-wua");
+    if (ext === "wua") ops.push("wua-extract");
+  }
   return [...new Set(ops)].map(conversionOption);
 }
 

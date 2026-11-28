@@ -14,6 +14,8 @@ pub mod rom_scanner;
 pub mod rom_identify;
 pub mod rom_organizer;
 pub mod rom_tools;
+pub mod keys_vault;
+pub mod port_folders;
 pub mod mods_manager;
 pub mod save_sync;
 pub mod vr_devices;
@@ -904,6 +906,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_deep_link::init())
+        // Aviso de jogos novos no catálogo (src/lib/services/newsService.ts)
+        .plugin(tauri_plugin_notification::init())
         // AdMob banner/interstitial on Android (plugins/tauri-plugin-admob); no-op on desktop
         .plugin(tauri_plugin_admob::init())
         // Instala os APKs baixados pelo próprio app, como um launcher (plugins/tauri-plugin-apk-installer); no-op no desktop
@@ -1030,6 +1034,15 @@ pub fn run() {
             rom_tools::rom_tool_remove_cmd,
             rom_tools::rom_tool_run_cmd,
             rom_tools::rom_tool_ops_cmd,
+            keys_vault::keys_status_cmd,
+            keys_vault::keys_import_cmd,
+            keys_vault::keys_import_auto_cmd,
+            keys_vault::keys_remove_cmd,
+            keys_vault::keys_apply_cmd,
+            keys_vault::keys_vault_dir_cmd,
+            keys_vault::keys_scan_cmd,
+            port_folders::port_save_candidates_cmd,
+            port_folders::open_folder_cmd,
             // VR: Meta Quest / Steam Frame (detecção + ADB a partir do desktop)
             vr_devices::vr_device_info_cmd,
             vr_devices::vr_adb_status_cmd,

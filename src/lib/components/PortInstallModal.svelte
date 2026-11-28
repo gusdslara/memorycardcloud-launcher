@@ -24,7 +24,7 @@
     Smartphone,
   } from "lucide-svelte";
   import type { InstalledPort, PortItem, SupportedPlatform } from "../types/ports";
-  import type { InstallProgress } from "../types/install";
+  import type { InstallProgress, ResolvedAsset } from "../types/install";
   import { PortsService } from "../services/portsService";
   import { InstallService, type SideloadTarget } from "../services/installService";
   import { actionLabel, getInstallPlan } from "../services/installPlanner";
@@ -36,14 +36,19 @@
   import { Button, IconButton, Badge } from "./ui";
   import PortReviews from "./PortReviews.svelte";
   import PortComments from "./PortComments.svelte";
+  import PortVersions from "./PortVersions.svelte";
   import { androidPackageOf } from "../services/androidApk";
   import { optionLabel, reportsLine } from "../services/reviewsApi";
   import GameDetails from "./GameDetails.svelte";
+  import GameNeedsCard from "./GameNeedsCard.svelte";
+  import PortFolders from "./PortFolders.svelte";
   import { loadGameMeta, type GameMeta } from "../gameMeta";
   import ItemArt from "./ItemArt.svelte";
   import ShotCarousel from "./ShotCarousel.svelte";
   import { coverArt, generatedArt } from "../art";
   import { formatReleased } from "../gameMetaFormat";
+  import { liveCatalog } from "../services/catalogApi";
+  import { estimateInstallSize, formatApproxBytes } from "../data/installSize";
 
   export let port: PortItem;
   export let currentPlatform: SupportedPlatform = "windows";
@@ -112,7 +117,7 @@
     return typeof e === "string" ? e : (e as Error)?.message || fallback;
   }
 
-  async function install(sideload?: SideloadTarget) {
+  async function install(sideload?: SideloadTarget, asset?: ResolvedAsset) {
     busy = true;
     errorMessage = "";
     openedMessage = "";
@@ -120,6 +125,7 @@
     try {
       const outcome = await InstallService.install("port", port, currentPlatform, {
         sideload,
+        asset,
         onProgress: (p) => (progress = p),
       });
       if (outcome.result === "installed") {
@@ -294,6 +300,9 @@
     : null;
   $: deviceWord = currentPlatform === "android" || currentPlatform === "ios" ? "aparelho" : "computador";
   $: notice = port.platformNotes?.[currentPlatform] ?? port.compatibilityNote;
+  // espaço estimado depois de instalado: port (release do catálogo ao vivo) + arquivos do jogo
+  $: livePlat = $liveCatalog[port.id]?.platforms?.[currentPlatform];
+  $: size = estimateInstallSize(port, currentPlatform, livePlat?.size, livePlat?.assetName);
   let showReqs = false;
 
   // Ficha resumida no topo (ocupa o espaço ao lado do título no desktop): o essencial do jogo e do projeto
@@ -308,8 +317,15 @@
     { k: "Autor", v: shown?.author ?? port.author },
     { k: "Tipo", v: typeLabel },
     { k: "Roda em", v: port.supportedOs.map((o) => ({ windows: "Windows", linux: "Linux", macos: "macOS", android: "Android", ios: "iOS" })[o] ?? o).join(", ") },
+    {
+      k: "Espaço",
+      v: port.supportedOs.includes(currentPlatform)
+        ? `${formatApproxBytes(size.totalBytes)} (port ${formatApproxBytes(size.portBytes)} + jogo ${formatApproxBytes(size.gameBytes)})`
+        : undefined,
+      title: `Estimativa do espaço depois de instalado. ${size.gameNote}; o port ${livePlat?.size ? "pelo tamanho da release" : "pelo tamanho típico"}.`,
+    },
     { k: "Avaliação", v: port.stats?.externalRatings?.[0]?.playability ? `jogabilidade ${port.stats.externalRatings[0].playability}/${port.stats.externalRatings[0].max ?? 5}` : undefined },
-  ].filter((f): f is { k: string; v: string } => !!f.v);
+  ].filter((f): f is { k: string; v: string; title?: string } => !!f.v);
 </script>
 
 <svelte:window on:keydown={onKey} />
@@ -396,7 +412,7 @@
             <p class="text-[11px] font-semibold uppercase tracking-wide text-faint mt-4 mb-2">Projeto</p>
             <dl class="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1.5">
               {#each projectFacts as f (f.k)}
-                <dt class="text-muted whitespace-nowrap">{f.k}</dt><dd class="text-ink line-clamp-2 break-words" title={f.v}>{f.v}</dd>
+                <dt class="text-muted whitespace-nowrap">{f.k}</dt><dd class="text-ink line-clamp-2 break-words" title={"title" in f && f.title ? f.title : f.v}>{f.v}</dd>
               {/each}
             </dl>
           </aside>
@@ -540,6 +556,13 @@
           </section>
         {/if}
 
+        {#key port.id}
+          <GameNeedsCard {port} mobile={currentPlatform === "android" || currentPlatform === "ios"} />
+          {#if isInstalled && installedInfo}
+            <PortFolders {port} installed={installedInfo} platform={currentPlatform} {apkPackage} />
+          {/if}
+        {/key}
+
         <ShotCarousel shots={gameMeta?.shots ?? []} title={port.projectName} loading={metaLoading} />
 
         <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -579,7 +602,7 @@
                 aria-expanded={showReqs}
                 on:click={() => (showReqs = !showReqs)}
               >
-                <span class="flex items-center gap-2"><HardDrive class="w-4 h-4 text-muted" />O que você precisa ter</span>
+                <span class="flex items-center gap-2"><HardDrive class="w-4 h-4 text-muted" />Instruções do projeto</span>
                 <ChevronDown class="w-4 h-4 text-muted transition-transform {showReqs ? 'rotate-180' : ''}" />
               </button>
               {#if showReqs}
@@ -603,6 +626,9 @@
                 </div>
               {/if}
             </div>
+            {#key port.id + currentPlatform}
+              <PortVersions {port} platform={currentPlatform} installedVersion={installedInfo?.version ?? null} {busy} oninstall={(a) => install(undefined, a)} />
+            {/key}
           </aside>
         </div>
 

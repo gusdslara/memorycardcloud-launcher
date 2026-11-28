@@ -92,8 +92,8 @@ export const RomToolsService = {
     return invoke<boolean>("organizer_cancel_cmd", { id: jobId });
   },
 
-  run(jobId: string, op: ConversionOp, input: string, outputDir?: string | null): Promise<ToolJobResult> {
-    return invoke<ToolJobResult>("rom_tool_run_cmd", { req: { jobId, op, input, outputDir: outputDir ?? null } });
+  run(jobId: string, op: ConversionOp, input: string, outputDir?: string | null, extra?: string | null): Promise<ToolJobResult> {
+    return invoke<ToolJobResult>("rom_tool_run_cmd", { req: { jobId, op, input, outputDir: outputDir ?? null, extra: extra || null } });
   },
 
   onProgress(cb: (p: ToolProgress) => void): Promise<UnlistenFn> {

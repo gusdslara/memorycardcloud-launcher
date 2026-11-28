@@ -738,6 +738,9 @@ pub async fn download_to_library(app: &AppHandle, id: &str, url: &str, dest_dir:
 
 /// Android: downloads a port's APK into `dir` (always a fresh copy) and returns its path. The app then hands
 /// it to the system installer through the apk-installer plugin.
+///
+/// Many projects publish the APK inside an archive ("Game-v1.2.zip", "Game-android.7z"): the archive is
+/// downloaded, the best APK inside it (arm64/universal first) is extracted and the archive is removed.
 pub async fn download_apk(
     app: &AppHandle,
     id: &str,
@@ -751,7 +754,9 @@ pub async fn download_apk(
         .chars()
         .map(|c| if "\\/:*?\"<>|".contains(c) || c.is_control() { '_' } else { c })
         .collect();
-    let safe = if safe.to_lowercase().ends_with(".apk") { safe } else { format!("{}.apk", safe) };
+    let lower = safe.to_lowercase();
+    let archive = lower.ends_with(".zip") || lower.ends_with(".7z");
+    let safe = if archive || lower.ends_with(".apk") { safe } else { format!("{}.apk", safe) };
     let dest = dir.join(&safe);
     let part = dir.join(format!("{}.part", safe));
     let cancel = register_cancel(id);
@@ -762,6 +767,22 @@ pub async fn download_apk(
         Ok(_) => {
             let _ = fs::remove_file(&dest);
             fs::rename(&part, &dest).map_err(|e| e.to_string())?;
+            if archive {
+                emit(app, id, "extracting", 0, 0, 0.0, format!("Tirando o APK de dentro de {}", safe));
+                let apk = match apk_from_archive(&dest, dir) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        let _ = fs::remove_file(&dest);
+                        emit(app, id, "error", 0, 0, 0.0, e.clone());
+                        return Err(e);
+                    }
+                };
+                if apk != dest {
+                    let _ = fs::remove_file(&dest);
+                }
+                emit(app, id, "configuring", 0, 0, 0.0, "Abrindo o instalador do Android");
+                return Ok(apk.to_string_lossy().to_string());
+            }
             emit(app, id, "configuring", 0, 0, 0.0, "Abrindo o instalador do Android");
             Ok(dest.to_string_lossy().to_string())
         }
@@ -769,6 +790,122 @@ pub async fn download_apk(
             let _ = fs::remove_file(&part);
             emit(app, id, if e.contains("cancelada") { "cancelled" } else { "error" }, 0, 0, 0.0, e.clone());
             Err(e)
+        }
+    }
+}
+
+/// Ranks APKs found inside an archive: the arm64/universal build first, then the biggest one.
+fn apk_score(name: &str) -> i32 {
+    let n = name.to_lowercase();
+    let mut s = 0;
+    if n.contains("arm64") || n.contains("aarch64") || n.contains("universal") || n.contains("v8a") {
+        s += 3;
+    }
+    if n.contains("armeabi-v7a") || n.contains("armv7") || n.contains("x86") {
+        s -= 3;
+    }
+    if n.contains("debug") {
+        s -= 1;
+    }
+    s
+}
+
+/// Takes the APK out of a downloaded archive and returns its path inside `dir`. A .zip that is itself
+/// an APK (AndroidManifest.xml at the root) is returned renamed to .apk. Split bundles (.apks/.xapk)
+/// need a different installer and are refused with a clear message.
+fn apk_from_archive(archive: &Path, dir: &Path) -> Result<PathBuf, String> {
+    let is_7z = archive.to_string_lossy().to_lowercase().ends_with(".7z");
+    if is_7z {
+        let tmp = dir.join(format!(
+            "{}.unpack",
+            archive.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+        ));
+        let _ = fs::remove_dir_all(&tmp);
+        sevenz_rust2::decompress_file(archive, &tmp).map_err(|e| format!("7z inválido: {}", e))?;
+        let mut found: Vec<(i32, u64, PathBuf)> = vec![];
+        let mut split = false;
+        walk_files(&tmp, &mut |p| {
+            let n = p.to_string_lossy().to_lowercase();
+            if n.contains("__macosx") {
+                return;
+            }
+            if n.ends_with(".apk") {
+                let size = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+                found.push((apk_score(&n), size, p.to_path_buf()));
+            } else if n.ends_with(".apks") || n.ends_with(".xapk") {
+                split = true;
+            }
+        });
+        found.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+        let res = match found.first() {
+            Some((_, _, p)) => {
+                let out = dir.join(p.file_name().unwrap_or_default());
+                let _ = fs::remove_file(&out);
+                fs::rename(p, &out).or_else(|_| fs::copy(p, &out).map(|_| ())).map_err(|e| e.to_string())?;
+                Ok(out)
+            }
+            None if split => Err(SPLIT_APK_MSG.to_string()),
+            None => Err(NO_APK_MSG.to_string()),
+        };
+        let _ = fs::remove_dir_all(&tmp);
+        return res;
+    }
+
+    let file = File::open(archive).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipArchive::new(BufReader::new(file)).map_err(|e| format!("Zip inválido: {}", e))?;
+    if zip.by_name("AndroidManifest.xml").is_ok() {
+        // the "zip" is the APK itself
+        let out = archive.with_extension("apk");
+        let _ = fs::remove_file(&out);
+        fs::rename(archive, &out).map_err(|e| e.to_string())?;
+        return Ok(out);
+    }
+    let mut best: Option<(i32, u64, usize)> = None;
+    let mut split = false;
+    for i in 0..zip.len() {
+        let entry = zip.by_index(i).map_err(|e| e.to_string())?;
+        let n = entry.name().to_lowercase();
+        if entry.is_dir() || n.starts_with("__macosx/") {
+            continue;
+        }
+        if n.ends_with(".apk") {
+            let cand = (apk_score(&n), entry.size(), i);
+            if best.map_or(true, |b| (cand.0, cand.1) > (b.0, b.1)) {
+                best = Some(cand);
+            }
+        } else if n.ends_with(".apks") || n.ends_with(".xapk") {
+            split = true;
+        }
+    }
+    let Some((_, _, idx)) = best else {
+        return Err(if split { SPLIT_APK_MSG } else { NO_APK_MSG }.to_string());
+    };
+    let mut entry = zip.by_index(idx).map_err(|e| e.to_string())?;
+    // only the file name: never a path from the archive (zip-slip)
+    let base = Path::new(entry.name()).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "port.apk".into());
+    let out = dir.join(&base);
+    let tmp = dir.join(format!("{}.part", base));
+    {
+        let mut f = File::create(&tmp).map_err(|e| e.to_string())?;
+        io::copy(&mut entry, &mut f).map_err(|e| e.to_string())?;
+    }
+    let _ = fs::remove_file(&out);
+    fs::rename(&tmp, &out).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+const NO_APK_MSG: &str = "O arquivo baixado não tem nenhum APK dentro. Abra a página da release e confira as instruções do projeto.";
+const SPLIT_APK_MSG: &str = "Este port vem como pacote dividido (.apks/.xapk), que o instalador do Android não abre direto. Use um instalador de APKs divididos (ex.: SAI) com o arquivo da página da release.";
+
+fn walk_files(dir: &Path, f: &mut dyn FnMut(&Path)) {
+    if let Ok(rd) = fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk_files(&p, f);
+            } else {
+                f(&p);
+            }
         }
     }
 }
@@ -1012,6 +1149,60 @@ mod tests {
     fn url_helpers() {
         assert_eq!(file_name_from_url("https://x/y/Foo%20Bar.zip?raw=1"), "Foo Bar.zip");
         assert_eq!(urlencoding_encode("2609a@2026"), "2609a%402026");
+    }
+
+    #[test]
+    fn apk_inside_zip_is_extracted_best_build_first() {
+        let base = std::env::temp_dir().join(format!("mcd-apk-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let opts: zip::write::SimpleFileOptions = Default::default();
+
+        let zip_path = base.join("Game-v1.2.zip");
+        {
+            let mut zw = zip::ZipWriter::new(File::create(&zip_path).unwrap());
+            zw.start_file("Game/Game-armeabi-v7a.apk", opts).unwrap();
+            zw.write_all(b"v7-bigger-file-but-wrong-abi").unwrap();
+            zw.start_file("Game/Game-arm64-v8a.apk", opts).unwrap();
+            zw.write_all(b"arm64").unwrap();
+            zw.start_file("__MACOSX/Game/._Game-arm64-v8a.apk", opts).unwrap();
+            zw.write_all(b"junk").unwrap();
+            zw.start_file("README.txt", opts).unwrap();
+            zw.write_all(b"hi").unwrap();
+            zw.finish().unwrap();
+        }
+        let apk = apk_from_archive(&zip_path, &base).unwrap();
+        assert_eq!(apk, base.join("Game-arm64-v8a.apk"));
+        assert_eq!(fs::read(&apk).unwrap(), b"arm64");
+
+        // a "zip" that is the APK itself
+        let raw = base.join("port.zip");
+        {
+            let mut zw = zip::ZipWriter::new(File::create(&raw).unwrap());
+            zw.start_file("AndroidManifest.xml", opts).unwrap();
+            zw.write_all(b"<manifest/>").unwrap();
+            zw.finish().unwrap();
+        }
+        assert_eq!(apk_from_archive(&raw, &base).unwrap(), base.join("port.apk"));
+
+        // no APK / split bundle: clear errors
+        let none = base.join("none.zip");
+        {
+            let mut zw = zip::ZipWriter::new(File::create(&none).unwrap());
+            zw.start_file("game.exe", opts).unwrap();
+            zw.write_all(b"MZ").unwrap();
+            zw.finish().unwrap();
+        }
+        assert_eq!(apk_from_archive(&none, &base).unwrap_err(), NO_APK_MSG);
+        let split = base.join("split.zip");
+        {
+            let mut zw = zip::ZipWriter::new(File::create(&split).unwrap());
+            zw.start_file("game.apks", opts).unwrap();
+            zw.write_all(b"x").unwrap();
+            zw.finish().unwrap();
+        }
+        assert_eq!(apk_from_archive(&split, &base).unwrap_err(), SPLIT_APK_MSG);
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

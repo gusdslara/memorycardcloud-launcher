@@ -141,9 +141,15 @@ export class InstallService {
     kind: InstallKind,
     item: Installable,
     platform: SupportedPlatform,
-    opts: { sideload?: SideloadTarget; onProgress?: (p: InstallProgress) => void } = {},
+    opts: {
+      sideload?: SideloadTarget;
+      onProgress?: (p: InstallProgress) => void;
+      /** A specific version picked by the player ("Versões"): installed instead of the newest one. */
+      asset?: ResolvedAsset;
+    } = {},
   ): Promise<InstallOutcome> {
     const plan = getInstallPlan(item, platform);
+    const resolveAsset = () => (opts.asset ? Promise.resolve(opts.asset) : this.resolve(item, platform));
     const emit = (stage: InstallProgress["stage"], message: string) =>
       opts.onProgress?.({ id: item.id, stage, downloaded: 0, total: 0, speed: 0, message });
 
@@ -160,7 +166,7 @@ export class InstallService {
 
       case "apk": {
         emit("resolving", "Buscando a última versão…");
-        const asset = await this.resolve(item, platform);
+        const asset = await resolveAsset();
         if (!asset) throw new Error("Não encontramos o APK da última versão. Tente a página oficial.");
         if (!isTauri() || platform !== "android") {
           // fora do app Android: o navegador baixa e o sistema oferece instalar
@@ -199,7 +205,7 @@ export class InstallService {
 
       case "sideload": {
         emit("resolving", "Buscando a última versão…");
-        const asset = await this.resolve(item, platform);
+        const asset = await resolveAsset();
         if (!asset) throw new Error("Não encontramos o IPA da última versão.");
         const target = opts.sideload ?? "altstore";
         const url =
@@ -210,7 +216,7 @@ export class InstallService {
 
       case "installer": {
         emit("resolving", "Buscando a última versão…");
-        const asset = await this.resolve(item, platform);
+        const asset = await resolveAsset();
         if (!asset) throw new Error("Não encontramos o instalador da última versão.");
         if (!isTauri()) {
           await this.openUrl(asset.url);
@@ -231,7 +237,7 @@ export class InstallService {
 
       case "auto": {
         emit("resolving", "Buscando a última versão…");
-        const asset = await this.resolve(item, platform);
+        const asset = await resolveAsset();
         if (!asset) throw new Error("Não foi possível localizar o download desta versão.");
         const exe = item.executableNames[platform] ?? "";
         const unlisten = opts.onProgress ? await this.onProgress(item.id, opts.onProgress) : null;

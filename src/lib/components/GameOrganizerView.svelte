@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { openTools } from "../stores/toolsNav";
   /**
    * "Organizar jogos": procura ROMs/ISOs nas pastas do aparelho (Downloads, Área de Trabalho,
    * Documentos, pendrives, armazenamento do Android), identifica plataforma, região e formato,
@@ -378,6 +379,10 @@
       description="A organização de jogos lê as pastas do seu aparelho, por isso só funciona no app MemoryCard para Windows, Linux, macOS e Android."
     />
   {:else if tab === "tools"}
+    <p class="text-sm text-muted flex flex-wrap items-center gap-2">
+      Guia por console, chaves e BIOS ficam na página Ferramentas.
+      <Button size="sm" variant="ghost" icon={Wrench} on:click={() => openTools(toolTarget?.platform ?? null)}>Abrir Ferramentas</Button>
+    </p>
     <OrganizerToolsPanel bind:target={toolTarget} {platform} />
   {:else}
     <!-- 1. Onde procurar -->
