@@ -11,6 +11,9 @@
  *   --bump patch|minor|major   sobe a versão em tauri.conf.json, Cargo.toml e package.json
  *                              (o atualizador só oferece versões MAIORES que a instalada)
  *   --publish                  envia instalador + .sig para /admin (usa scripts/publish-app-release.mjs)
+ *   --apps-hub                 publica em https://apps.gustavolara.pro (apps-hub/publish.py, APP_ID "memorycard"),
+ *                              a ÚNICA fonte de atualização do app: tauri.json (desktop) e android.json (gl-updater).
+ *                              --publish já inclui isto. Pasta do apps-hub: $APPS_HUB_DIR ou ../../apps-hub.
  *   --notes "…"                novidades mostradas no app e na página /baixar
  *   --skip-build               só publica o que já está compilado
  *   --if-changed               pula a plataforma se o código do app não mudou desde a última build
@@ -115,6 +118,41 @@ if (needsKey && !flag("skip-build")) {
   }
 }
 const withUpdaterFallback = (args) => (noUpdaterConfig ? [...args, "--config", noUpdaterConfig] : args);
+
+// ---- apps-hub (apps.gustavolara.pro)
+const APPS_HUB_ID = "memorycard";
+const appsHubDir = path.resolve(root, process.env.APPS_HUB_DIR || path.join("..", "..", "apps-hub"));
+const appsHubPublish = path.join(appsHubDir, "publish.py");
+const appsHubOn = flag("apps-hub") || flag("publish");
+if (appsHubOn && !existsSync(appsHubPublish)) die(`apps-hub não encontrado em ${appsHubPublish} (defina APPS_HUB_DIR)`);
+/** Alvos do tauri-plugin-updater ("{os}-{arch}") por plataforma desta receita. */
+const HUB_TAURI_TARGETS = { windows: "windows-x86_64", linux: "linux-x86_64", macos: "darwin-x86_64,darwin-aarch64" };
+function appsHub(args) {
+  const py = process.env.PYTHON || (host === "win32" ? "python" : "python3");
+  console.log(`\n$ ${py} ${path.relative(root, appsHubPublish)} ${args.join(" ")}`);
+  const r = spawnSync(py, [appsHubPublish, ...args], { cwd: appsHubDir, stdio: "inherit", env: process.env });
+  if (r.status !== 0) throw new Error(`apps-hub: publish.py ${args[0] === "--no-sync" ? args[1] : args[0]} falhou (código ${r.status})`);
+}
+/** Publica os artefatos de uma plataforma no apps-hub (sem enviar ainda: o sync é um só, no fim). */
+function publishToAppsHub(platform, plan) {
+  const notes = opt("notes") ? ["--notes", opt("notes")] : [];
+  if (platform === "android") {
+    const apk = plan.find((p) => /\.apk$/i.test(p.file))?.file;
+    if (!apk) throw new Error("apps-hub: APK do Android não encontrado");
+    appsHub(["--no-sync", "--name", "MemoryCard.cloud", "android", APPS_HUB_ID, apk, ...notes]);
+    return true;
+  }
+  const hubTarget = HUB_TAURI_TARGETS[platform];
+  if (!hubTarget) return false; // iOS: sem atualizador
+  const bundle = plan.find((p) => p.role !== "installer" && existsSync(p.file + ".sig"))?.file;
+  if (!bundle) {
+    console.warn(`! apps-hub: ${platform} sem .sig do atualizador (chave não abriu?); não publicado no hub`);
+    return false;
+  }
+  appsHub(["--no-sync", "--name", "MemoryCard.cloud", "tauri", APPS_HUB_ID, bundle, "--sig", bundle + ".sig", "--target", hubTarget, "--version", version, ...notes]);
+  return true;
+}
+let appsHubPending = false;
 
 function tauri(args) {
   console.log(`\n$ tauri ${args.join(" ")}`);
@@ -232,6 +270,9 @@ const FINGERPRINT_INPUTS = [
   "src-tauri/gen/android/app/src/main/java",
   "src-tauri/gen/android/app/src/main/res",
   "src-tauri/gen/android/app/build.gradle.kts",
+  // personalizações do projeto Android gerado (MainActivity, assinatura, gl-updater)
+  "deploy/android",
+  "deploy/android-signing.mjs",
   "package.json",
   "package-lock.json",
   "svelte.config.js",
@@ -297,6 +338,8 @@ for (const platform of platforms) {
       console.log(`✔ ${path.relative(root, p.file)}${existsSync(p.file + ".sig") ? " (+ .sig)" : ""}`);
     }
 
+    if (appsHubOn && publishToAppsHub(platform, plan)) appsHubPending = true;
+
     if (flag("publish")) {
       for (const p of plan) {
         const args = [path.join(root, "scripts", "publish-app-release.mjs"), "--platform", platform, "--file", p.file, "--version", version, "--role", p.role];
@@ -314,6 +357,16 @@ for (const platform of platforms) {
     console.error(`✖ ${platform}: ${e.message}`);
     results.push({ platform, status: "falhou", error: e.message });
     if (!flag("continue-on-error")) break;
+  }
+}
+
+if (appsHubPending) {
+  try {
+    appsHub(["sync"]);
+    console.log("✔ apps-hub: enviado para https://apps.gustavolara.pro");
+  } catch (e) {
+    console.error(`✖ ${e.message} (os arquivos ficaram em ${path.join(appsHubDir, "site")}; envie com: python3 publish.py sync)`);
+    results.push({ platform: "apps-hub", status: "falhou", error: e.message });
   }
 }
 

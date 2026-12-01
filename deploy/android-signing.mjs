@@ -20,8 +20,13 @@
  * Também define o placeholder "admobAppId" que o manifesto do tauri-plugin-admob exige (sem ele o Gradle
  * falha no merge do manifesto). ID real via env ADMOB_APP_ID ou -PADMOB_APP_ID; sem isso usa o App ID de
  * TESTE oficial do Google (só anúncios de teste, nunca receita).
+ *
+ * E liga o atualizador nativo gl-updater (apps.gustavolara.pro, APP_ID "memorycard"): atualização automática
+ * do APK e notificação de jogos novos (GET /api/news) mesmo com o app fechado. O módulo fica versionado em
+ * deploy/android/gl-updater (cópia de apps-hub/android/gl-updater; para atualizar:
+ * ../../apps-hub/tools/sync-android.sh deploy/android) e é copiado para src-tauri/gen/android/gl-updater.
  */
-import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -143,6 +148,83 @@ function copyIcons() {
   console.log("✔ ícones do MemoryCard copiados");
 }
 
+/**
+ * gl-updater (atualização automática + "Novidades" com o app fechado). Idempotente:
+ * copia o módulo, inclui no settings.gradle, depende dele no app e põe os meta-data no manifesto.
+ */
+const GL_META = {
+  "pro.gustavolara.apps.APP_ID": "memorycard",
+  // Mesmo feed que o app lê aberto (src/lib/services/newsService.ts); o JS no Android não notifica mais.
+  "pro.gustavolara.apps.FEED_URL": "https://memorycard.cloud/api/news?platform=android&amp;limit=40",
+};
+function patchGlUpdater() {
+  const src = path.join(root, "deploy", "android", "gl-updater");
+  if (!existsSync(path.join(src, "build.gradle.kts"))) {
+    console.error("✖ deploy/android/gl-updater não existe (rode ../../apps-hub/tools/sync-android.sh deploy/android)");
+    process.exit(1);
+  }
+  const dest = path.join(androidDir, "gl-updater");
+  rmSync(dest, { recursive: true, force: true });
+  cpSync(src, dest, { recursive: true, filter: (f) => path.basename(f) !== "build" });
+
+  // settings.gradle (Groovy no template do Tauri) ou settings.gradle.kts
+  const settings = ["settings.gradle", "settings.gradle.kts"].map((n) => path.join(androidDir, n)).find(existsSync);
+  if (!settings) {
+    console.error("✖ settings.gradle não encontrado em src-tauri/gen/android");
+    process.exit(1);
+  }
+  let st = readFileSync(settings, "utf8");
+  if (!/include\s*\(?\s*['"]:gl-updater['"]/.test(st)) {
+    const line = settings.endsWith(".kts") ? 'include(":gl-updater")' : "include ':gl-updater'";
+    st = /^include[ \t]*\(?[ \t]*['"]:app['"][ \t]*\)?[ \t]*\r?$/m.test(st)
+      ? st.replace(/^(include[ \t]*\(?[ \t]*['"]:app['"][ \t]*\)?)([ \t]*(\r?))$/m, `$1$2\n${line}$3`)
+      : `${st.trimEnd()}\n${line}\n`;
+    writeFileSync(settings, st);
+  }
+
+  // Plugin com.android.library: o template atual usa buildscript { classpath AGP }, que já serve.
+  // Se um dia vier com plugins { id("com.android.application") version "X" }, declara a library na mesma versão.
+  const rootGradle = path.join(androidDir, "build.gradle.kts");
+  if (existsSync(rootGradle)) {
+    const rg = readFileSync(rootGradle, "utf8");
+    const app = /^(\s*)id\("com\.android\.application"\)\s+version\s+"([^"]+)".*$/m.exec(rg);
+    if (!rg.includes("com.android.tools.build:gradle:") && app && !rg.includes('id("com.android.library")')) {
+      writeFileSync(rootGradle, rg.replace(app[0], `${app[0]}\n${app[1]}id("com.android.library") version "${app[2]}" apply false`));
+    }
+  }
+
+  // app: implementation(project(":gl-updater"))
+  let g = readFileSync(gradle, "utf8");
+  if (!g.includes('project(":gl-updater")')) {
+    if (!/^dependencies \{\r?\n/m.test(g)) {
+      console.error("✖ formato inesperado em build.gradle.kts (sem bloco dependencies)");
+      process.exit(1);
+    }
+    g = g.replace(/^dependencies \{(\r?\n)/m, (m, nl) => `${m}    implementation(project(":gl-updater"))${nl}`);
+    writeFileSync(gradle, g);
+  }
+
+  // manifesto: meta-data dentro de <application>
+  const manifest = path.join(mainDir, "AndroidManifest.xml");
+  let mf = readFileSync(manifest, "utf8");
+  const before = mf;
+  const missing = [];
+  for (const [name, value] of Object.entries(GL_META)) {
+    const tag = `<meta-data android:name="${name}" android:value="${value}" />`;
+    const re = new RegExp(`<meta-data\\s+android:name="${name.replace(/\./g, "\\.")}"[^>]*/>`);
+    if (re.test(mf)) mf = mf.replace(re, tag);
+    else missing.push(tag);
+  }
+  if (missing.length) {
+    const nl = mf.includes("\r\n") ? "\r\n" : "\n";
+    mf = mf.replace(/\r?\n([ \t]*)<\/application>/, (_, ind) =>
+      `${nl}${ind}    <!-- gl-updater (deploy/android-signing.mjs) -->` + missing.map((t) => `${nl}${ind}    ${t}`).join("") + `${nl}${ind}</application>`,
+    );
+  }
+  if (mf !== before) writeFileSync(manifest, mf);
+  console.log("✔ gl-updater: atualização automática e Novidades com o app fechado (APP_ID memorycard)");
+}
+
 function patch() {
   if (!existsSync(gradle)) {
     console.error(`✖ ${path.relative(root, gradle)} não existe (rode: npx tauri android init)`);
@@ -151,6 +233,7 @@ function patch() {
   patchMainActivity();
   patchManifest();
   copyIcons();
+  patchGlUpdater();
   let s = readFileSync(gradle, "utf8");
   if (s.includes(MARK) && s.includes(ADMOB_MARK)) {
     console.log("✔ assinatura e AdMob do Android já configurados");

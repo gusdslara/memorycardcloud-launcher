@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -69,8 +70,36 @@ func TestNewsFromPayload(t *testing.T) {
 	if n.Stars != 42 || n.Source != models.NewsSourceHunter || n.Game != "Frostpunk" {
 		t.Fatalf("unexpected entry %+v", n)
 	}
-	v := newsViewOf(n)
+	v := newsViewOf(n, "")
 	if v.PortSizes["android"] != 123456 || !reflect.DeepEqual(v.Platforms, []string{"android"}) {
 		t.Fatalf("view = %+v", v)
+	}
+	if v.Title != "Jogo novo: Frostpunk" || v.Body != "Port de PC / Retro · Android" {
+		t.Fatalf("text = %q / %q", v.Title, v.Body)
+	}
+}
+
+// The feed the native Android updater (gl-updater) reads with the app closed: id, title, body,
+// platforms and latestId must be there, with the text for the platform asked for.
+func TestNewsTextForPlatform(t *testing.T) {
+	n := models.CatalogNews{ID: 7, Name: "SoH", Game: "Ocarina of Time", Console: "Nintendo 64", Platforms: "android,windows"}
+	v := newsViewOf(n, "android")
+	if v.Title != "Jogo novo para Android: Ocarina of Time" || v.Body != "Port de Nintendo 64" {
+		t.Fatalf("text = %q / %q", v.Title, v.Body)
+	}
+	b, _ := json.Marshal(v)
+	var m map[string]any
+	json.Unmarshal(b, &m)
+	for _, k := range []string{"id", "title", "body", "game", "name", "console", "platforms"} {
+		if _, ok := m[k]; !ok {
+			t.Errorf("feed item without %q: %s", k, b)
+		}
+	}
+	if _, ok := m["platforms"].([]any); !ok {
+		t.Errorf("platforms must be a JSON array: %s", b)
+	}
+	n = models.CatalogNews{Name: "Some Port", Console: "Outros"}
+	if title, body := newsText(n, nil, ""); title != "Jogo novo: Some Port" || body != "Port nativo" {
+		t.Fatalf("fallback text = %q / %q", title, body)
 	}
 }

@@ -1,7 +1,7 @@
 {
     "$schema": "https://schema.tauri.app/config/2",
     "productName": "MemoryCard.cloud",
-    "version": "0.1.6",
+    "version": "0.1.7",
     "identifier": "cloud.memorycard.launcher",
     "plugins": {
         "deep-link": {
@@ -23,9 +23,7 @@
         "updater": {
             "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA1N0I3Q0Q3OTMzNTRGM0IKUldRN1R6V1QxM3g3QmJNQjlyTTd4ZFNnRUUwNUpld3dBbWJkc2tYdFhsTE5hV3ZxYnpDcU9mVE4K",
             "endpoints": [
-                "https://memorycard.cloud/api/app/update/{{target}}/{{arch}}/{{current_version}}",
-                "https://api.memorycard.cloud/api/app/update/{{target}}/{{arch}}/{{current_version}}",
-                "https://memorycard.cloud/api/app/update/{{target}}/{{arch}}/{{current_version}}"
+                "https://apps.gustavolara.pro/v1/memorycard/tauri.json"
             ],
             "windows": {
                 "installMode": "passive"

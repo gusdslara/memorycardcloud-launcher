@@ -53,7 +53,9 @@ type HunterSettings struct {
 const hunterSettingsKey = "hunter"
 
 func defaultHunterSettings() HunterSettings {
-	s := HunterSettings{Enabled: true, IntervalHours: 12, AutoMinStars: 15, AutoPlatforms: []string{"android", "windows"},
+	// AutoPublish ligado por padrão: sem ele o hunter só guarda candidatos e "Novidades" (GET /api/news,
+	// notificação de jogos novos no app) fica vazio até alguém aprovar à mão no /admin.
+	s := HunterSettings{Enabled: true, IntervalHours: 12, AutoPublish: true, AutoMinStars: 15, AutoPlatforms: []string{"android", "windows"},
 		NewsEnabled: true, NewsFromCatalog: true}
 	if strings.EqualFold(os.Getenv("PORT_HUNT"), "false") {
 		s.Enabled = false
@@ -330,9 +332,46 @@ type newsView struct {
 	models.CatalogNews
 	Platforms []string         `json:"platforms"`
 	PortSizes map[string]int64 `json:"portSizes"`
+	// Ready-made notification text, for clients that do not format the entry themselves (the
+	// native Android updater gl-updater reads title/body of each item of this feed with the app closed).
+	Title string `json:"title"`
+	Body  string `json:"body"`
 }
 
-func newsViewOf(n models.CatalogNews) newsView {
+var newsPlatformLabel = map[string]string{"windows": "Windows", "linux": "Linux", "macos": "macOS", "android": "Android", "ios": "iOS"}
+
+// newsText is the notification of one entry, in the app's words (src/lib/services/newsFormat.ts).
+// `platform` is the platform the feed was asked for ("" = any).
+func newsText(n models.CatalogNews, platforms []string, platform string) (title, body string) {
+	game := strings.TrimSpace(n.Game)
+	if game == "" {
+		game = strings.TrimSpace(n.Name)
+	}
+	if label := newsPlatformLabel[platform]; label != "" {
+		title = "Jogo novo para " + label + ": " + game
+	} else {
+		title = "Jogo novo: " + game
+	}
+	if c := strings.TrimSpace(n.Console); c != "" && c != "Outros" {
+		body = "Port de " + c
+	} else {
+		body = "Port nativo"
+	}
+	if platform == "" && len(platforms) > 0 {
+		labels := make([]string, 0, len(platforms))
+		for _, p := range platforms {
+			if l := newsPlatformLabel[p]; l != "" {
+				labels = append(labels, l)
+			}
+		}
+		if len(labels) > 0 {
+			body += " · " + strings.Join(labels, ", ")
+		}
+	}
+	return title, body
+}
+
+func newsViewOf(n models.CatalogNews, platform string) newsView {
 	v := newsView{CatalogNews: n, Platforms: []string{}, PortSizes: map[string]int64{}}
 	for _, p := range strings.Split(n.Platforms, ",") {
 		if p = strings.TrimSpace(p); p != "" {
@@ -340,6 +379,7 @@ func newsViewOf(n models.CatalogNews) newsView {
 		}
 	}
 	json.Unmarshal([]byte(n.PortSizes), &v.PortSizes)
+	v.Title, v.Body = newsText(n, v.Platforms, platform)
 	return v
 }
 
@@ -356,8 +396,9 @@ func GetNews(c *fiber.Ctx) error {
 	if since > 0 {
 		q = q.Where("id > ?", since)
 	}
-	if p := strings.ToLower(c.Query("platform")); p != "" {
-		q = q.Where("platforms LIKE ?", "%"+p+"%")
+	platform := strings.ToLower(strings.TrimSpace(c.Query("platform")))
+	if platform != "" {
+		q = q.Where("platforms LIKE ?", "%"+platform+"%")
 	}
 	var rows []models.CatalogNews
 	q.Order("id DESC").Limit(limit).Find(&rows)
@@ -365,7 +406,7 @@ func GetNews(c *fiber.Ctx) error {
 	database.DB.Model(&models.CatalogNews{}).Where("hidden = ?", false).Order("id DESC").Select("id").Limit(1).Find(&latest)
 	items := make([]newsView, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, newsViewOf(r))
+		items = append(items, newsViewOf(r, platform))
 	}
 	c.Set("Cache-Control", "public, max-age=60")
 	return c.JSON(fiber.Map{"items": items, "latestId": latest.ID})
@@ -401,7 +442,7 @@ func AdminListNews(c *fiber.Ctx) error {
 	q.Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&rows)
 	items := make([]newsView, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, newsViewOf(r))
+		items = append(items, newsViewOf(r, ""))
 	}
 	counts := map[string]int64{}
 	type row struct {
@@ -456,7 +497,7 @@ func AdminUpdateNews(c *fiber.Ctx) error {
 	if err := database.DB.Save(&n).Error; err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Erro ao salvar"})
 	}
-	return c.JSON(newsViewOf(n))
+	return c.JSON(newsViewOf(n, ""))
 }
 
 // AdminDeleteNews: DELETE /api/admin/news/:id (the port stays in the catalog; it just leaves Novidades)

@@ -812,7 +812,10 @@ func (h *hunter) start(req HuntRequest, trigger string) error {
 		found, final := h.st.Found, h.st
 		h.mu.Unlock()
 		gameReqHuntDone(req.RequestID, final, err)
-		if trigger == "schedule" && err == nil {
+		// The candidates found before an error (e.g. GitHub rate limit halfway through) are already
+		// saved: publish them too, otherwise a scheduled hunt that hits the limit never feeds "Novidades".
+		// Only a hunt the superadmin stopped is left alone.
+		if trigger == "schedule" && !errors.Is(err, context.Canceled) {
 			if n := huntAutoPublish(now); n > 0 {
 				log.Printf("[hunt] %d ports publicados sozinhos", n)
 			}
