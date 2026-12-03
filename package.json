@@ -1,6 +1,6 @@
 {
   "name": "memorycardcloud-launcher",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "MemoryCard.cloud - Game Save Manager & Recomps/Decomps Hub",
   "type": "module",
   "scripts": {

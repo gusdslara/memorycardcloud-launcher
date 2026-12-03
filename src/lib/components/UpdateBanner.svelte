@@ -3,13 +3,13 @@
    * Atualização do app.
    *
    * Desktop (tauri-plugin-updater; endpoints em tauri.conf.json, primeiro apps.gustavolara.pro):
-   * - ao abrir o app, se houver versão nova, baixa, instala e reinicia sozinho, mostrando o progresso aqui;
-   * - a cada 6 h confere de novo; achando versão nova com o app em uso, baixa em segundo plano e oferece
-   *   "Reiniciar e atualizar" (sem fechar o app no meio de uma instalação de jogo). Se o usuário não clicar,
-   *   a próxima abertura instala sozinha.
+   * - ao abrir o app e a cada 6 h, se houver versão nova, PERGUNTA aqui: "Atualizar agora" baixa, instala por
+   *   cima (jogos e saves ficam onde estão) e reinicia; "Agora não" adia aquela versão por 24 h. Nada é baixado
+   *   sem o "sim".
    *
    * Android: quem atualiza é o módulo nativo gl-updater (src-tauri/gen/android/gl-updater, ver
-   * deploy/android-signing.mjs), inclusive com o app fechado. Aqui só avisamos que há versão nova.
+   * deploy/android-signing.mjs), que pergunta ao abrir o app e, com o app fechado, só avisa por notificação.
+   * Aqui só mostramos que há versão nova.
    */
   import { onDestroy, onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
@@ -29,9 +29,29 @@
 
   const HUB_ANDROID = "https://apps.gustavolara.pro/v1/memorycard/android.json";
   const POLL_MS = 6 * 60 * 60 * 1000;
+  /** "Agora não": adia aquela versão por 24 h (mesma chave do apps-hub/tauri/auto-update.ts). */
+  const SNOOZE_MS = 24 * 60 * 60 * 1000;
+  const SNOOZE_KEY = "gl-updater:snooze";
+
+  function snoozed(version: string): boolean {
+    try {
+      const s = JSON.parse(localStorage.getItem(SNOOZE_KEY) || "null");
+      return s?.version === version && Date.now() < s.until;
+    } catch {
+      return false;
+    }
+  }
+
+  function snooze(version: string) {
+    try {
+      localStorage.setItem(SNOOZE_KEY, JSON.stringify({ version, until: Date.now() + SNOOZE_MS }));
+    } catch {
+      // sem storage: pergunta de novo na próxima abertura
+    }
+  }
 
   let available: { version: string; notes?: string } | null = null;
-  let state: "idle" | "downloading" | "ready" | "installing" | "error" = "idle";
+  let state: "idle" | "downloading" | "installing" | "error" = "idle";
   let progress = 0;
   let error = "";
   let hidden = false;
@@ -63,13 +83,13 @@
     }
   }
 
-  async function checkNow(reason: "start" | "poll") {
-    if (!isTauri() || state === "downloading" || state === "installing" || state === "ready") return;
+  async function checkNow() {
+    if (!isTauri() || state === "downloading" || state === "installing") return;
     try {
       platform ||= (await invoke<string>("get_system_platform_cmd")).toLowerCase();
       if (platform === "android") {
         const [current, rel] = await Promise.all([getVersion(), latestAndroid()]);
-        if (rel && compareVersions(rel.version, current) > 0) {
+        if (rel && compareVersions(rel.version, current) > 0 && !snoozed(rel.version)) {
           available = rel;
           hidden = false;
         }
@@ -79,21 +99,24 @@
       const { check } = await import("@tauri-apps/plugin-updater");
       const update = (await check()) as DesktopUpdate | null;
       if (!update) return;
+      if (snoozed(update.version)) {
+        await update.close?.().catch(() => {});
+        return;
+      }
       await desktopUpdate?.close?.().catch(() => {});
       desktopUpdate = update;
       available = { version: update.version, notes: update.body ?? undefined };
       hidden = false;
       error = "";
-      // Ao abrir: instala já. Com o app em uso: só baixa e espera o usuário (ou a próxima abertura).
-      if (reason === "start") await installNow();
-      else await download();
+      state = "idle";
+      // Só pergunta: baixar e instalar acontece no "Atualizar agora".
     } catch (e) {
       console.warn("[updater] check failed:", e);
     }
   }
 
-  async function download() {
-    if (!desktopUpdate) return;
+  async function download(): Promise<boolean> {
+    if (!desktopUpdate) return false;
     state = "downloading";
     progress = 0;
     let total = 0;
@@ -106,18 +129,18 @@
           progress = total ? Math.min(100, Math.round((got / total) * 100)) : 0;
         }
       });
-      state = "ready";
+      return true;
     } catch (e) {
       state = "error";
       error = String((e as Error)?.message ?? e);
+      return false;
     }
   }
 
   async function installNow() {
     error = "";
     if (!desktopUpdate) return;
-    if (state !== "ready") await download();
-    if (state !== "ready") return;
+    if (!(await download())) return;
     try {
       state = "installing";
       await desktopUpdate.install(); // no Windows o instalador fecha o app e o reabre sozinho
@@ -129,9 +152,16 @@
     }
   }
 
+  /** "Agora não": esconde e adia esta versão por 24 h. */
+  function later() {
+    if (available) snooze(available.version);
+    hidden = true;
+    if (state === "error") state = "idle";
+  }
+
   onMount(() => {
-    void checkNow("start");
-    timer = setInterval(() => void checkNow("poll"), POLL_MS);
+    void checkNow();
+    timer = setInterval(() => void checkNow(), POLL_MS);
   });
   onDestroy(() => {
     clearInterval(timer);
@@ -156,7 +186,8 @@
       </p>
       {#if platform === "android"}
         <p class="text-xs text-ink-2">
-          O app baixa e instala a atualização sozinho em segundo plano. Se o Android pedir, confirme a instalação.
+          Ao abrir, o app pergunta se você quer atualizar. Tocando em Atualizar, ele baixa e instala por cima, sem
+          perder jogos nem saves. Se o Android pedir, confirme a instalação.
         </p>
       {:else if state === "downloading"}
         <p class="text-xs text-ink-2">Baixando… {progress}%</p>
@@ -173,27 +204,26 @@
             style="width: {progress}%"
           ></div>
         </div>
-      {:else if state === "ready"}
-        <p class="text-xs text-ink-2">
-          Atualização baixada. Reinicie agora ou ela entra sozinha na próxima vez que você abrir o app.
-        </p>
       {:else if state === "installing"}
         <p class="text-xs text-ink-2">Instalando, o app vai reiniciar sozinho.</p>
       {:else if state === "error"}
         <p class="text-xs text-warn-ink">Não deu para atualizar: {error}</p>
       {:else}
         <p class="text-xs text-ink-2">
-          {available.notes ? available.notes.split("\n")[0] : "Seus jogos e saves continuam onde estão."}
+          {available.notes ? `${available.notes.split("\n")[0]} · ` : ""}Atualizar agora? Seus jogos e saves continuam onde
+          estão e o app reinicia.
         </p>
       {/if}
     </div>
-    {#if platform !== "android" && (state === "ready" || state === "error" || busy)}
+    {#if platform !== "android"}
       <Button variant="primary" size="sm" loading={busy} disabled={busy} on:click={installNow}>
-        {state === "error" ? "Tentar de novo" : "Reiniciar e atualizar"}
+        {state === "error" ? "Tentar de novo" : "Atualizar agora"}
       </Button>
-    {/if}
-    {#if !busy}
-      <IconButton label="Lembrar depois" variant="ghost" size="sm" icon={X} on:click={() => (hidden = true)} />
+      {#if !busy}
+        <Button variant="quiet" size="sm" on:click={later}>Agora não</Button>
+      {/if}
+    {:else}
+      <IconButton label="Agora não" variant="ghost" size="sm" icon={X} on:click={later} />
     {/if}
   </div>
 {/if}
