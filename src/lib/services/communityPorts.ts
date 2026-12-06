@@ -167,6 +167,7 @@ export async function loadCommunityPorts(
       const res = await fetchImpl(`${apiBase}/ports/community`, {
         headers: memory?.etag ? { "If-None-Match": memory.etag } : {},
         signal: ctrl?.signal,
+        cache: opts.force ? "no-cache" : "default",
       });
       if (res.status === 304 && memory) {
         memory = { ...memory, savedAt: now() };

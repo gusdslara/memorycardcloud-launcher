@@ -16862,7 +16862,7 @@
     {
       "kind": "port",
       "id": "bo3-recomp",
-      "name": "bo3-recomp (Android)",
+      "name": "Black Ops III Recompiled",
       "projectName": "Call of Duty: Black Ops III - Multiplayer / Call of Duty: Black Ops III - Zombies",
       "console": "Xbox 360",
       "portType": "recomp",
@@ -16878,7 +16878,7 @@
         "provider": "github",
         "repo": "arieco57/bo3-recomp",
         "assets": {
-          "linux": "^BO3Recomp-mp-.+?-x86_64\\.AppImage$",
+          "linux": "^BO3Recomp-.+?-x86_64\\.AppImage$",
           "android": "^BO3Recomp-.+?-Android\\.apk$"
         }
       },
@@ -152662,6 +152662,210 @@
     },
     {
       "kind": "port",
+      "id": "cod-aw-android",
+      "name": "Call of Duty: Advanced Warfare",
+      "projectName": "Call of Duty: Advanced Warfare",
+      "author": "yassinsolim",
+      "console": "Xbox 360",
+      "portType": "recomp",
+      "githubRepo": "yassinsolim/aw-recomp",
+      "websiteUrl": "https://github.com/yassinsolim/aw-recomp",
+      "supportedOs": [
+        "android"
+      ],
+      "description": "Recompilação de Call of Duty: Advanced Warfare do Xbox 360 para Android ARM64.",
+      "release": {
+        "provider": "github",
+        "repo": "yassinsolim/aw-recomp",
+        "assets": {
+          "android": "^aw-recomp-v.*\\.apk$"
+        }
+      },
+      "downloadUrls": {},
+      "executableNames": {},
+      "unofficial": true,
+      "romRequirements": {
+        "fileType": "file",
+        "extensions": [
+          ".iso"
+        ],
+        "handledInApp": true,
+        "fileDescription": "Imagem dos discos originais de Xbox 360",
+        "instructions": "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360."
+      }
+    },
+    {
+      "kind": "port",
+      "id": "cod-ghosts-android",
+      "name": "Call of Duty: Ghosts",
+      "projectName": "Call of Duty: Ghosts",
+      "author": "yassinsolim",
+      "console": "Xbox 360",
+      "portType": "recomp",
+      "githubRepo": "yassinsolim/ghosts-recomp",
+      "websiteUrl": "https://github.com/yassinsolim/ghosts-recomp",
+      "supportedOs": [
+        "android"
+      ],
+      "description": "Recompilação de Call of Duty: Ghosts do Xbox 360 para Android ARM64.",
+      "release": {
+        "provider": "github",
+        "repo": "yassinsolim/ghosts-recomp",
+        "assets": {
+          "android": "^ghosts-recomp-v.*\\.apk$"
+        }
+      },
+      "downloadUrls": {},
+      "executableNames": {},
+      "unofficial": true,
+      "romRequirements": {
+        "fileType": "file",
+        "extensions": [
+          ".iso"
+        ],
+        "handledInApp": true,
+        "fileDescription": "Imagem dos discos originais de Xbox 360",
+        "instructions": "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360."
+      }
+    },
+    {
+      "kind": "port",
+      "id": "cod-mw3-android",
+      "name": "Call of Duty: Modern Warfare 3",
+      "projectName": "Call of Duty: Modern Warfare 3",
+      "author": "yassinsolim",
+      "console": "Xbox 360",
+      "portType": "recomp",
+      "githubRepo": "yassinsolim/mw3-recomp",
+      "websiteUrl": "https://github.com/yassinsolim/mw3-recomp",
+      "supportedOs": [
+        "android"
+      ],
+      "description": "Recompilação de Call of Duty: Modern Warfare 3 do Xbox 360 para Android ARM64.",
+      "release": {
+        "provider": "github",
+        "repo": "yassinsolim/mw3-recomp",
+        "assets": {
+          "android": "^mw3-recomp-v.*\\.apk$"
+        }
+      },
+      "downloadUrls": {},
+      "executableNames": {},
+      "unofficial": true,
+      "romRequirements": {
+        "fileType": "file",
+        "extensions": [
+          ".iso"
+        ],
+        "handledInApp": true,
+        "fileDescription": "Imagem dos discos originais de Xbox 360",
+        "instructions": "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360."
+      }
+    },
+    {
+      "kind": "port",
+      "id": "cod-cod4-android",
+      "name": "Call of Duty: Modern Warfare",
+      "projectName": "Call of Duty: Modern Warfare",
+      "author": "yassinsolim",
+      "console": "Xbox 360",
+      "portType": "recomp",
+      "githubRepo": "yassinsolim/cod4-recomp",
+      "websiteUrl": "https://github.com/yassinsolim/cod4-recomp",
+      "supportedOs": [
+        "android"
+      ],
+      "description": "Recompilação de Call of Duty: Modern Warfare do Xbox 360 para Android ARM64.",
+      "release": {
+        "provider": "github",
+        "repo": "yassinsolim/cod4-recomp",
+        "assets": {
+          "android": "^cod4-recomp-v.*\\.apk$"
+        }
+      },
+      "downloadUrls": {},
+      "executableNames": {},
+      "unofficial": true,
+      "romRequirements": {
+        "fileType": "file",
+        "extensions": [
+          ".iso"
+        ],
+        "handledInApp": true,
+        "fileDescription": "Imagem dos discos originais de Xbox 360",
+        "instructions": "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360."
+      }
+    },
+    {
+      "kind": "port",
+      "id": "cod-waw-android",
+      "name": "Call of Duty: World at War",
+      "projectName": "Call of Duty: World at War",
+      "author": "yassinsolim",
+      "console": "Xbox 360",
+      "portType": "recomp",
+      "githubRepo": "yassinsolim/waw-recomp",
+      "websiteUrl": "https://github.com/yassinsolim/waw-recomp",
+      "supportedOs": [
+        "android"
+      ],
+      "description": "Recompilação de Call of Duty: World at War do Xbox 360 para Android ARM64.",
+      "release": {
+        "provider": "github",
+        "repo": "yassinsolim/waw-recomp",
+        "assets": {
+          "android": "^waw-recomp-v.*\\.apk$"
+        }
+      },
+      "downloadUrls": {},
+      "executableNames": {},
+      "unofficial": true,
+      "romRequirements": {
+        "fileType": "file",
+        "extensions": [
+          ".iso"
+        ],
+        "handledInApp": true,
+        "fileDescription": "Imagem dos discos originais de Xbox 360",
+        "instructions": "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360."
+      }
+    },
+    {
+      "kind": "port",
+      "id": "cod-bo1-android",
+      "name": "Call of Duty: Black Ops",
+      "projectName": "Call of Duty: Black Ops",
+      "author": "yassinsolim",
+      "console": "Xbox 360",
+      "portType": "recomp",
+      "githubRepo": "yassinsolim/bo1-recomp",
+      "websiteUrl": "https://github.com/yassinsolim/bo1-recomp",
+      "supportedOs": [
+        "android"
+      ],
+      "description": "Recompilação de Call of Duty: Black Ops do Xbox 360 para Android ARM64.",
+      "release": {
+        "provider": "github",
+        "repo": "yassinsolim/bo1-recomp",
+        "assets": {
+          "android": "^bo1-recomp-v.*\\.apk$"
+        }
+      },
+      "downloadUrls": {},
+      "executableNames": {},
+      "unofficial": true,
+      "romRequirements": {
+        "fileType": "file",
+        "extensions": [
+          ".iso"
+        ],
+        "handledInApp": true,
+        "fileDescription": "Imagem dos discos originais de Xbox 360",
+        "instructions": "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360."
+      }
+    },
+    {
+      "kind": "port",
       "id": "exit-recomp",
       "name": "EXIT Recomp",
       "projectName": "Exit",
@@ -160853,6 +161057,41 @@
     },
     {
       "kind": "port",
+      "alternativeOf": "bo3-recomp",
+      "id": "cod-bo3-android",
+      "name": "Call of Duty: Black Ops III",
+      "projectName": "Call of Duty: Black Ops III",
+      "author": "yassinsolim",
+      "console": "Xbox 360",
+      "portType": "recomp",
+      "githubRepo": "yassinsolim/bo3-recomp",
+      "websiteUrl": "https://github.com/yassinsolim/bo3-recomp",
+      "supportedOs": [
+        "android"
+      ],
+      "description": "Recompilação de Call of Duty: Black Ops III do Xbox 360 para Android ARM64.",
+      "release": {
+        "provider": "github",
+        "repo": "yassinsolim/bo3-recomp",
+        "assets": {
+          "android": "^bo3-recomp-v.*\\.apk$"
+        }
+      },
+      "downloadUrls": {},
+      "executableNames": {},
+      "unofficial": true,
+      "romRequirements": {
+        "fileType": "file",
+        "extensions": [
+          ".iso"
+        ],
+        "handledInApp": true,
+        "fileDescription": "Imagem dos discos originais de Xbox 360",
+        "instructions": "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360."
+      }
+    },
+    {
+      "kind": "port",
       "id": "iw4l",
       "name": "iw4L",
       "projectName": "Call of Duty: Modern Warfare 2",
@@ -160964,6 +161203,52 @@
         "sources": [
           "search"
         ]
+      },
+      "art": {
+        "cover": "https://recompstore.com/media/pc-mw2-recompiled-cover-4469fc2f.jpg",
+        "coverFit": "cover",
+        "covers": [
+          {
+            "url": "https://recompstore.com/media/pc-mw2-recompiled-cover-4469fc2f.jpg",
+            "fit": "cover"
+          }
+        ],
+        "gameLogo": "https://recompstore.com/media/pc-mw2-recompiled-logo-9a5d8ebf.png"
+      }
+    },
+    {
+      "kind": "port",
+      "alternativeOf": "mw2-recompiled",
+      "id": "cod-mw2-android",
+      "name": "Call of Duty: Modern Warfare 2",
+      "projectName": "Call of Duty: Modern Warfare 2",
+      "author": "yassinsolim",
+      "console": "Xbox 360",
+      "portType": "recomp",
+      "githubRepo": "yassinsolim/mw2-recomp",
+      "websiteUrl": "https://github.com/yassinsolim/mw2-recomp",
+      "supportedOs": [
+        "android"
+      ],
+      "description": "Recompilação de Call of Duty: Modern Warfare 2 do Xbox 360 para Android ARM64.",
+      "release": {
+        "provider": "github",
+        "repo": "yassinsolim/mw2-recomp",
+        "assets": {
+          "android": "^mw2-recomp-v.*\\.apk$"
+        }
+      },
+      "downloadUrls": {},
+      "executableNames": {},
+      "unofficial": true,
+      "romRequirements": {
+        "fileType": "file",
+        "extensions": [
+          ".iso"
+        ],
+        "handledInApp": true,
+        "fileDescription": "Imagem dos discos originais de Xbox 360",
+        "instructions": "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360."
       },
       "art": {
         "cover": "https://recompstore.com/media/pc-mw2-recompiled-cover-4469fc2f.jpg",

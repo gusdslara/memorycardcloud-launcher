@@ -88,6 +88,7 @@ export const CatalogApi = {
         const res = await fetch(`${API_BASE_URL}/catalog`, {
           headers: memory?.etag ? { "If-None-Match": memory.etag } : {},
           signal: ctrl.signal,
+          cache: force ? "no-cache" : "default",
         });
         if (res.status === 304 && memory) {
           memory = { ...memory, savedAt: Date.now() };
@@ -97,6 +98,7 @@ export const CatalogApi = {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body = await res.json();
         const live: Record<string, LiveInfo> = {};
+        for (const [id, info] of Object.entries<LiveInfo>(body.communityLive ?? {})) live[id] = normalize(info);
         for (const it of [...(body.ports ?? []), ...(body.emulators ?? [])]) {
           if (it?.id && it.live) live[it.id] = normalize(it.live);
         }

@@ -232,14 +232,16 @@
     <AdminPortSubmissions />
   {:else if adminTab === "cacador"}
     <div class="stack">
-      <AdminGameRequests />
       <AdminPortHunter />
+      <AdminGameRequests />
     </div>
   {:else if adminTab === "novidades"}
     <AdminNews />
   {:else if adminTab === "comentarios"}
     <AdminComments />
   {:else if adminTab === "robos"}
+    <div class="cluster"><button class="btn btn-primary" onclick={() => setTab("cacador")}>Buscar ou adicionar ports</button>
+      <button class="btn btn-quiet" onclick={() => setTab("novidades")}>Configurar busca automática</button></div>
     <AdminScrapeBots />
   {:else if cfg}
     <ServerStoragePanel google={false} collapsible />
@@ -333,7 +335,8 @@
     padding-top: var(--s-10);
     display: grid;
     gap: var(--s-5);
-    max-width: 880px;
+    max-width: 1200px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .lead {
     font-size: var(--fs-md);

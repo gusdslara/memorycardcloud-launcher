@@ -13,6 +13,7 @@ package handlers
 // The superadmin hides/edits entries and controls the bot in /admin.
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"os"
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	"go-backend/database"
+	"go-backend/internal/catalog"
 	"go-backend/models"
 
 	"github.com/gofiber/fiber/v2"
@@ -55,7 +57,7 @@ const hunterSettingsKey = "hunter"
 func defaultHunterSettings() HunterSettings {
 	// AutoPublish ligado por padrão: sem ele o hunter só guarda candidatos e "Novidades" (GET /api/news,
 	// notificação de jogos novos no app) fica vazio até alguém aprovar à mão no /admin.
-	s := HunterSettings{Enabled: true, IntervalHours: 12, AutoPublish: true, AutoMinStars: 15, AutoPlatforms: []string{"android", "windows"},
+	s := HunterSettings{Enabled: true, IntervalHours: 12, AutoPublish: true, AutoMinStars: 15, AutoPlatforms: []string{"android", "windows", "linux", "macos"},
 		NewsEnabled: true, NewsFromCatalog: true}
 	if strings.EqualFold(os.Getenv("PORT_HUNT"), "false") {
 		s.Enabled = false
@@ -167,8 +169,8 @@ func huntAutoPublishable(cand *models.PortCandidate, s HunterSettings) bool {
 	return false
 }
 
-// huntAutoPublish publishes the candidates a scheduled hunt found (created since `since`).
-func huntAutoPublish(since time.Time) int {
+// huntAutoPublish publishes the candidates a scheduled hunt checked (including existing projects that gained a build since `since`).
+func huntAutoPublish(ctx context.Context, since time.Time) int {
 	s := loadHunterSettings()
 	if !s.AutoPublish || database.DB == nil {
 		return 0
@@ -179,12 +181,30 @@ func huntAutoPublish(since time.Time) int {
 		return 0
 	}
 	var cands []models.PortCandidate
-	database.DB.Where("status = ? AND created_at >= ?", models.PortCandidateNew, since).Order("stars DESC").Limit(100).Find(&cands)
+	database.DB.Where("status = ? AND checked_at >= ?", models.PortCandidateNew, since).Order("stars DESC").Find(&cands)
 	n := 0
 	for i := range cands {
+		if ctx.Err() != nil {
+			break
+		}
 		cand := &cands[i]
+		portHunter.count(func(st *huntStatus) { st.Phase = "publish"; st.Done = i; st.Total = len(cands); st.Current = cand.Repo })
 		if !huntAutoPublishable(cand, s) {
 			continue
+		}
+		var assets map[string]huntAsset
+		if err := json.Unmarshal([]byte(cand.Assets), &assets); err != nil || len(assets) == 0 {
+			continue
+		}
+		if apk := assets["android"]; strings.HasSuffix(strings.ToLower(apk.Name), ".apk") {
+			check, cancel := context.WithTimeout(ctx, 45*time.Second)
+			err := catalog.CheckPortDownload(check, "android", apk.URL)
+			cancel()
+			if err != nil {
+				portHunter.count(func(st *huntStatus) { st.Errors++ })
+				portHunter.logf("%s: APK em análise: %v", cand.Repo, err)
+				continue
+			}
 		}
 		if _, err := huntSendCandidate(cand, huntSendOpts{Approve: true}, &admin); err != nil {
 			portHunter.logf("publicação automática pulou %s: %s", cand.Repo, err.msg)

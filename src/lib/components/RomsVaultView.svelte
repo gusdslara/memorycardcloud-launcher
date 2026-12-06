@@ -78,7 +78,26 @@
   const portName = (id: string) => findPort(id)?.name ?? id;
   const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-  onMount(loadRoms);
+  let active: AbortController | undefined;
+  let accessDenied = false;
+  onMount(() => {
+    let account: string | undefined;
+    const unsubscribe = auth.subscribe((state) => {
+      const next = state.token ? String(state.user?.id ?? state.user?.email ?? "authenticated") : "";
+      if (next === account) return;
+      account = next;
+      games = [];
+      totalFiles = 0;
+      downloaded = {};
+      loadRoms();
+    });
+    return () => {
+      unsubscribe();
+      clearTimeout(searchTimer);
+      active?.abort();
+      active = undefined;
+    };
+  });
 
   let searchTimer: ReturnType<typeof setTimeout>;
   function onSearch() {
@@ -87,6 +106,10 @@
   }
 
   async function loadRoms() {
+    clearTimeout(searchTimer);
+    active?.abort();
+    active = undefined;
+    accessDenied = false;
     isLoading = true;
     errorMessage = "";
     if (!$auth.token) {
@@ -94,13 +117,18 @@
       hasAccess = false;
       return;
     }
+    const request = new AbortController();
+    active = request;
+    const timer = setTimeout(() => request.abort(), 15000);
     try {
       const data = await RomService.listGames({
         q: searchQuery,
         console: selectedConsole,
         extension: selectedExtension,
-      });
-      games = data.games || [];
+      }, request.signal);
+      if (active !== request) return;
+      if (!Array.isArray(data.games)) throw new Error("O servidor retornou um catálogo incompatível.");
+      games = data.games;
       totalGames = data.total || games.length;
       hasAccess = true;
       if (data.storage_drive) {
@@ -108,10 +136,13 @@
         totalSizeFormatted = data.storage_drive.total_size_formatted || "";
       }
     } catch (e: any) {
+      if (active !== request) return;
       hasAccess = false;
-      errorMessage = e.message || "Biblioteca privada.";
+      accessDenied = e?.status === 403;
+      errorMessage = request.signal.aborted ? "O servidor demorou para responder." : e?.message || "Falha ao carregar a biblioteca.";
     } finally {
-      isLoading = false;
+      clearTimeout(timer);
+      if (active === request) isLoading = false;
     }
   }
 
@@ -220,16 +251,10 @@
       description="A biblioteca aparece para as contas liberadas pelo superadmin."
     />
   {:else if !hasAccess && !isLoading}
-    <div class="notice notice-danger items-center justify-between flex-wrap">
-      <span>{errorMessage || "O acesso é liberado pelo superadmin para contas específicas."}</span>
-      <Button variant="quiet" size="sm" icon={RefreshCw} on:click={loadRoms}>
-        Tentar de novo
-      </Button>
-    </div>
     <EmptyState
-      icon={Sparkles}
-      title="Biblioteca privada"
-      description={errorMessage || "O acesso é liberado pelo superadmin para contas específicas."}
+      icon={accessDenied ? Lock : RefreshCw}
+      title={accessDenied ? "Biblioteca privada" : "Biblioteca indisponível"}
+      description={errorMessage}
     >
       <Button variant="quiet" size="sm" icon={RefreshCw} on:click={loadRoms}>
         Tentar de novo

@@ -100,6 +100,10 @@ func (b blobStore) gc(keep map[string]bool) (int64, error) {
 
 // download fetches url into the blob store.
 func (s *Service) downloadBlob(ctx context.Context, u string, maxBytes int64, extra http.Header) (sha string, size int64, contentType string, etag string, notModified bool, err error) {
+	return s.downloadWith(ctx, s.client, u, maxBytes, extra)
+}
+
+func (s *Service) downloadWith(ctx context.Context, client *http.Client, u string, maxBytes int64, extra http.Header) (sha string, size int64, contentType string, etag string, notModified bool, err error) {
 	req, err := s.newRequest(ctx, http.MethodGet, u)
 	if err != nil {
 		return
@@ -109,7 +113,11 @@ func (s *Service) downloadBlob(ctx context.Context, u string, maxBytes int64, ex
 			req.Header.Add(k, v)
 		}
 	}
-	resp, err := s.client.Do(req)
+	if client == communityHTTP && !publicDownloadURL(req.URL) {
+		err = errors.New("o download exige HTTPS público")
+		return
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return
 	}
@@ -128,6 +136,10 @@ func (s *Service) downloadBlob(ctx context.Context, u string, maxBytes int64, ex
 		return
 	}
 	contentType = resp.Header.Get("Content-Type")
+	if client == communityHTTP && (resp.ContentLength == 0 || strings.Contains(strings.ToLower(contentType), "text/html")) {
+		err = errors.New("a origem não retornou um instalador")
+		return
+	}
 	etag = resp.Header.Get("ETag")
 	sha, size, err = s.blobs.put(resp.Body, maxBytes)
 	return

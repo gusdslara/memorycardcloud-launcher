@@ -34,6 +34,14 @@ const covered = new Set([...PORT_COVERED_KEYS, ...decided.map((p) => gameKey(p.p
 const asOption = new Set([...optionsByPrimary.values()].flatMap((opts) => opts.map((p) => p.id)));
 const late: PortItem[] = [];
 for (const p of CURATED_PORTS) {
+  if (p.alternativeOf && !asOption.has(p.id) && !PORT_REMOVED.includes(p.id)) {
+    const options = optionsByPrimary.get(p.alternativeOf);
+    if (options) {
+      options.push(p);
+      asOption.add(p.id);
+      continue;
+    }
+  }
   const k = gameKey(p.projectName);
   if (covered.has(k) || asOption.has(p.id) || PORT_ALIASES[p.id] || PORT_REMOVED.includes(p.id)) continue;
   covered.add(k);

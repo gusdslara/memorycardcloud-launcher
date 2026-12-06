@@ -9,6 +9,7 @@
   import { onDestroy, onMount } from "svelte";
   import { api } from "../session";
   import { huntKick } from "../admin-hunt";
+  import ManualPortForm from "./ManualPortForm.svelte";
   import AdminSection from "./AdminSection.svelte";
 
   interface Preset {
@@ -103,10 +104,11 @@
   let msg = $state<{ kind: "ok" | "warn"; text: string } | null>(null);
 
   // formulário da busca
+  let mode = $state<"search" | "manual">("search");
   let game = $state("");
   let subject = $state("");
   let consoleName = $state("");
-  let platform = $state("android");
+  let platform = $state("");
   let rawQuery = $state("");
   let picked = $state<Record<string, boolean>>({});
   let anyRelease = $state(false);
@@ -252,7 +254,7 @@
   const mb = (n?: number) => (n ? `${(n / 1048576).toFixed(n > 104857600 ? 0 : 1)} MB` : "");
   const st = $derived(info?.status);
   const pct = $derived(st && st.total > 0 ? Math.round((st.done / st.total) * 100) : 0);
-  const phaseLabel = $derived(st?.phase === "search" ? "Buscando no GitHub" : st?.phase === "releases" ? "Conferindo releases" : "Parado");
+  const phaseLabel = $derived(st?.phase === "publish" ? "Validando e publicando ports" : st?.phase === "search" ? "Buscando no GitHub" : st?.phase === "releases" ? "Conferindo releases" : "Parado");
   const pages = $derived(Math.max(1, Math.ceil(total / 50)));
 </script>
 
@@ -312,6 +314,13 @@
       </div>
     {/if}
 
+    <div class="actions" aria-label="Cadastro de ports">
+      <button class="btn" class:btn-primary={mode === "search"} aria-pressed={mode === "search"} onclick={() => mode = "search"}>Buscar projetos</button>
+      <button class="btn" class:btn-primary={mode === "manual"} aria-pressed={mode === "manual"} onclick={() => mode = "manual"}>Adicionar manualmente</button>
+    </div>
+    {#if mode === "manual"}
+      <ManualPortForm consoles={info?.consoles ?? []} />
+    {:else}
     <form class="form" onsubmit={(e) => { e.preventDefault(); runForm(); }}>
       <div class="grid">
         <label class="field"><span>Jogo</span><input type="text" bind:value={game} maxlength="120" placeholder="Ex.: Dark Souls 2" /></label>
@@ -330,12 +339,12 @@
           </select>
         </label>
       </div>
-      <fieldset class="presets">
+      <details class="adv"><summary>Buscas por plataforma</summary><fieldset class="presets">
         <legend>Buscas prontas</legend>
         {#each info?.presets ?? [] as p (p.id)}
           <label class="check" title={p.queries.join(" · ")}><input type="checkbox" bind:checked={picked[p.id]} /> {p.label}</label>
         {/each}
-      </fieldset>
+      </fieldset></details>
       <details class="adv">
         <summary>Avançado</summary>
         <label class="field"><span>Busca do GitHub (usada como está)</span><input type="text" bind:value={rawQuery} maxlength="200" placeholder="Ex.: topic:rexglue android in:readme" /></label>
@@ -352,6 +361,7 @@
         {/if}
       </div>
     </form>
+    {/if}
   </section>
 
   <div class="toolbar">
@@ -522,13 +532,13 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
     gap: var(--s-3);
   }
   .field {
     display: grid;
-    gap: 4px;
-    font-size: var(--fs-sm);
+    gap: 8px;
+    font-size: 15px;
     color: var(--ink-2);
     min-width: 0;
   }
@@ -536,7 +546,7 @@
   input[type="search"],
   select {
     width: 100%;
-    min-height: 40px;
+    min-height: 46px;
     padding: 8px 10px;
     border-radius: var(--r-sm);
     border: 1px solid var(--rule);

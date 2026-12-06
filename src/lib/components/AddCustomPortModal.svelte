@@ -363,7 +363,7 @@
 >
   <div
     bind:this={dialogEl}
-    class="relative z-10 w-full sm:max-w-2xl max-h-[94dvh] sm:max-h-[90dvh] flex flex-col bg-panel border-t sm:border border-rule-strong rounded-t-lg sm:rounded-lg shadow-2xl overflow-hidden focus:outline-none"
+    class="relative z-10 w-full sm:max-w-4xl max-h-[94dvh] sm:max-h-[90dvh] flex flex-col bg-panel border-t sm:border border-rule-strong rounded-t-lg sm:rounded-lg shadow-2xl overflow-hidden focus:outline-none"
     style="padding-bottom: env(safe-area-inset-bottom, 0px);"
     role="dialog"
     aria-modal="true"
@@ -378,7 +378,7 @@
     </div>
 
     <!-- Cabeçalho -->
-    <header class="px-4 sm:px-5 pt-2 sm:pt-4 pb-3 sm:pb-4 border-b border-rule bg-panel flex items-start gap-3 shrink-0">
+    <header class="px-5 sm:px-8 pt-2 sm:pt-4 pb-3 sm:pb-4 border-b border-rule bg-panel flex items-start gap-3 shrink-0">
       <div
         class="hidden min-[400px]:flex w-10 h-10 rounded-md bg-action-bg border border-action-border items-center justify-center text-action shrink-0"
         aria-hidden="true"
@@ -397,7 +397,7 @@
     </header>
 
     <!-- Abas -->
-    <div class="px-4 sm:px-5 py-2.5 border-b border-rule bg-night/40 shrink-0">
+    <div class="px-5 sm:px-8 py-2.5 border-b border-rule bg-night/40 shrink-0">
       <Segmented ariaLabel="Modo de cadastro" class="w-full !grid grid-cols-3">
         <Chip active={activeTab === "form"} class={tabCls} on:click={() => setTab("form")}>
           <Plus size={15} strokeWidth={2} class="shrink-0 hidden min-[400px]:block" aria-hidden="true" />
@@ -415,7 +415,7 @@
     </div>
 
     <!-- Corpo -->
-    <div class="px-4 sm:px-5 py-4 sm:py-5 overflow-y-auto overscroll-contain space-y-4 flex-1 min-h-0" bind:this={bodyEl}>
+    <div class="px-5 sm:px-8 py-4 sm:py-5 overflow-y-auto overscroll-contain space-y-4 flex-1 min-h-0" bind:this={bodyEl}>
       {#if errorMessage}
         <div class="notice notice-danger" role="alert">
           <AlertCircle class="w-4 h-4 shrink-0 mt-0.5" />
@@ -431,7 +431,7 @@
 
       {#if activeTab === "form"}
         <form class="space-y-5" on:submit|preventDefault={handleSaveLocal} novalidate>
-          <fieldset class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
+          <fieldset class="grid grid-cols-1 sm:grid-cols-2 gap-x-7 gap-y-5">
             <legend class="sr-only">Dados do port</legend>
 
             <div>
@@ -627,7 +627,7 @@
           <fieldset class="border-t border-rule pt-4">
             <legend class="sr-only">Requisitos de ROM</legend>
             <h3 class="font-display font-bold text-ink text-sm mb-3">Requisitos de ROM / jogo</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-7 gap-y-5">
               <div>
                 <label for="port-rom-type" class="block text-xs font-medium text-ink-2 mb-1.5">Tipo de entrada</label>
                 <select id="port-rom-type" class="{inputCls} {border('romFileType', errors)}" bind:value={romFileType}>
@@ -817,7 +817,7 @@
     </div>
 
     <!-- Rodapé -->
-    <footer class="px-4 sm:px-5 py-3 border-t border-rule bg-night/60 shrink-0">
+    <footer class="px-5 sm:px-8 py-3 border-t border-rule bg-night/60 shrink-0">
       {#if activeTab === "form"}
         <div class="grid grid-cols-1 min-[480px]:grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2">
           <Button variant="ghost" size="md" class="!hidden sm:!inline-flex sm:mr-auto" on:click={close} disabled={busy === "send"}>Cancelar</Button>

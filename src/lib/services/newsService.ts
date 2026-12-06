@@ -119,7 +119,12 @@ let timer: ReturnType<typeof setInterval> | undefined;
 let portsLookup: () => PortItem[] = () => [];
 
 /** Verifica o servidor; abre o modal (janela em foco) ou notifica (em segundo plano). */
-export async function checkNews(reason: "start" | "poll" | "focus" | "manual" = "poll"): Promise<void> {
+let checking: Promise<void> | undefined;
+export function checkNews(reason: "start" | "poll" | "focus" | "manual" = "poll"): Promise<void> {
+  return checking ??= refreshNews(reason).finally(() => { checking = undefined; });
+}
+
+async function refreshNews(reason: "start" | "poll" | "focus" | "manual" = "poll"): Promise<void> {
   const st = get(news);
   const platform = st.platform;
   if (!platform) return;
@@ -165,8 +170,9 @@ export async function checkNews(reason: "start" | "poll" | "focus" | "manual" = 
     return;
   }
   pendingWhileAway = false;
-  writeNum(NOTIFIED_KEY, Math.max(...fresh.map((n) => n.id)));
+  const newest = Math.max(...fresh.map((n) => n.id));
   if (foreground) {
+    writeNum(NOTIFIED_KEY, newest);
     openedThisSession = true;
     news.update((s) => ({ ...s, open: true }));
     return;
@@ -176,7 +182,7 @@ export async function checkNews(reason: "start" | "poll" | "focus" | "manual" = 
   const { title, body } = notificationText(fresh, platform, (n) =>
     formatApproxBytes(newsSize(n, platform, ports.find((p) => p.id === n.portId)).totalBytes),
   );
-  await sendSystemNotification(title, body);
+  if (await sendSystemNotification(title, body)) writeNum(NOTIFIED_KEY, newest);
 }
 
 /** Abre o modal e marca tudo como visto. */

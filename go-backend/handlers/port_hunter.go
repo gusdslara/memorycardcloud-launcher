@@ -63,7 +63,6 @@ var (
 
 const (
 	huntUA           = "MemoryCardCloud-PortHunter/1.0 (+https://memorycard.cloud)"
-	huntMaxQueries   = 40
 	huntMaxRepos     = 400 // releases checked per run
 	huntLogLines     = 200
 	huntRecheckAfter = 20 * time.Hour
@@ -100,6 +99,8 @@ var huntPresets = []huntPreset{
 		"unofficial android port", "native android port"}},
 	{ID: "ios", Label: "iPhone / iPad (IPA)", Platform: "ios", Queries: []string{
 		"ios recomp", "ios port ipa", "ios recompilation", "iphone native port"}},
+	{ID: "x360-recomp", Label: "Recompilações de Xbox 360", Console: "Xbox 360", Queries: []string{
+		"topic:xenonrecomp", "topic:rexglue", "topic:xbox-360 topic:recompilation"}},
 	{ID: "pc-recomps", Label: "Recomps e ports novos de PC (Windows/Linux/macOS)", Queries: []string{
 		"static recompilation", "recomp in:name", "recompiled in:name", "pc port in:description", "native pc port",
 		"decompilation pc port", "xenonrecomp", "rexglue", "n64recomp"}},
@@ -156,7 +157,7 @@ func huntPlan(req HuntRequest) ([]huntQuery, error) {
 	add := func(q huntQuery) {
 		q.Q = huntFields(q.Q)
 		k := strings.ToLower(q.Q) + "|" + q.Platform
-		if q.Q == "" || seen[k] || len(out) >= huntMaxQueries {
+		if q.Q == "" || seen[k] {
 			return
 		}
 		seen[k] = true
@@ -799,6 +800,17 @@ func (h *hunter) start(req HuntRequest, trigger string) error {
 	go func() {
 		defer cancel()
 		err := h.run(ctx, req, plan)
+		// The candidates found before an error (e.g. GitHub rate limit halfway through) are already
+		// saved: publish them too, otherwise a scheduled hunt that hits the limit never feeds "Novidades".
+		// Only a hunt the superadmin stopped is left alone.
+		if trigger == "schedule" && !errors.Is(err, context.Canceled) {
+			if n := huntAutoPublish(ctx, now); n > 0 {
+				log.Printf("[hunt] %d ports publicados sozinhos", n)
+			}
+		}
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
 		end := time.Now()
 		h.mu.Lock()
 		h.st.Running, h.st.FinishedAt, h.st.Phase, h.st.Current = false, &end, "done", ""
@@ -812,14 +824,7 @@ func (h *hunter) start(req HuntRequest, trigger string) error {
 		found, final := h.st.Found, h.st
 		h.mu.Unlock()
 		gameReqHuntDone(req.RequestID, final, err)
-		// The candidates found before an error (e.g. GitHub rate limit halfway through) are already
-		// saved: publish them too, otherwise a scheduled hunt that hits the limit never feeds "Novidades".
-		// Only a hunt the superadmin stopped is left alone.
-		if trigger == "schedule" && !errors.Is(err, context.Canceled) {
-			if n := huntAutoPublish(now); n > 0 {
-				log.Printf("[hunt] %d ports publicados sozinhos", n)
-			}
-		}
+
 		log.Printf("[hunt] %s: %d candidatos novos (erro: %v)", trigger, found, err)
 	}()
 	return nil
@@ -849,6 +854,8 @@ func (h *hunter) run(ctx context.Context, req HuntRequest, plan []huntQuery) err
 	}
 	hits := map[string]*huntHit{}
 	var order []string
+	var searchErr error
+searches:
 	for i, q := range plan {
 		h.count(func(s *huntStatus) { s.Phase, s.Done, s.Current = "search", i, q.Q })
 		got := 0
@@ -866,7 +873,8 @@ func (h *hunter) run(ctx context.Context, req HuntRequest, plan []huntQuery) err
 				h.count(func(s *huntStatus) { s.Errors++ })
 				h.logf("busca \"%s\": %v", q.Q, err)
 				if errors.Is(err, errHuntRateLimited) {
-					return errors.New("o GitHub limitou as buscas; tente de novo em alguns minutos (ou defina GITHUB_TOKEN)")
+					searchErr = errors.New("o GitHub limitou as buscas; os repositórios já encontrados foram preservados")
+					break searches
 				}
 				break
 			}
@@ -1033,7 +1041,7 @@ func (h *hunter) run(ctx context.Context, req HuntRequest, plan []huntQuery) err
 		}
 	}
 	h.count(func(s *huntStatus) { s.Done = len(todo) })
-	return nil
+	return searchErr
 }
 
 // huntWakeCh wakes the scheduler when the superadmin changes the settings.
@@ -1243,6 +1251,7 @@ func huntPayload(cand *models.PortCandidate, name string) PortSubmissionPayload 
 		if a, ok := assets[os]; ok && a.Name != "" {
 			p.SupportedOS = append(p.SupportedOS, os)
 			rel.Assets[os] = a.Pattern
+			p.DownloadURLs[os] = a.URL
 		}
 	}
 	if len(rel.Assets) > 0 {

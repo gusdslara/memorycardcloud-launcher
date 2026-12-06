@@ -5,6 +5,14 @@
  * `npm run verify:catalog` when a project renames its files.
  */
 export const RELEASE_ASSETS: Record<string, string[]> = {
+  "yassinsolim/bo3-recomp": ["bo3-recomp-v0.1.4.apk", "bo3-recomp-v0.1.4-game-abi.txt"],
+  "yassinsolim/aw-recomp": ["aw-recomp-v0.1.15.apk", "aw-recomp-v0.1.15-game-abi.txt"],
+  "yassinsolim/ghosts-recomp": ["ghosts-recomp-v0.1.1.apk", "ghosts-recomp-v0.1.1-game-abi.txt"],
+  "yassinsolim/mw3-recomp": ["mw3-recomp-v0.1.20.apk", "mw3-recomp-v0.1.20-game-abi.txt"],
+  "yassinsolim/mw2-recomp": ["mw2-recomp-v0.1.20.apk", "mw2-recomp-v0.1.20-game-abi.txt"],
+  "yassinsolim/cod4-recomp": ["cod4-recomp-v0.1.15.apk", "cod4-recomp-v0.1.15-game-abi.txt"],
+  "yassinsolim/waw-recomp": ["waw-recomp-v0.1.3.apk", "waw-recomp-v0.1.3-game-abi.txt"],
+  "yassinsolim/bo1-recomp": ["bo1-recomp-v0.1.3.apk", "bo1-recomp-v0.1.3-game-abi.txt"],
   "2ship2harkinian/2ship2harkinian": ["2Ship-Battler-Bravo-Linux.zip", "2Ship-Battler-Bravo-Mac.zip", "2Ship-Battler-Bravo-Win64.zip"],
   "HarbourMasters/Shipwright": ["SoH-Dewey-Bravo-Mac.zip", "SoH-Dewey-Bravo-Win64.zip", "SoH-Dewey-Bravo.appimage"],
   "Zelda64Recomp/Zelda64Recomp": [

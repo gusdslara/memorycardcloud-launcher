@@ -48,10 +48,10 @@
       : maxWidth === "md"
         ? "sm:max-w-lg"
         : maxWidth === "lg"
-          ? "sm:max-w-xl"
+          ? "sm:max-w-2xl"
           : maxWidth === "xl"
-            ? "sm:max-w-2xl"
-            : "sm:max-w-4xl";
+            ? "sm:max-w-3xl"
+            : "sm:max-w-5xl";
 </script>
 
 <svelte:window on:keydown={handleKeydown} />
@@ -87,7 +87,7 @@
               <slot name="header" />
             {:else}
               {#if title}
-                <h2 id="modal-title" class="text-lg font-display font-bold text-ink truncate">
+                <h2 id="modal-title" class="text-lg font-display font-bold text-ink break-words">
                   {title}
                 </h2>
               {/if}
@@ -102,12 +102,12 @@
         </header>
       {/if}
 
-      <div class="flex-1 overflow-y-auto p-5 space-y-4">
+      <div class="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7 space-y-5">
         <slot />
       </div>
 
       {#if $$slots.footer}
-        <footer class="px-5 py-3.5 border-t border-rule bg-night/60 flex items-center justify-end gap-2.5 shrink-0">
+        <footer class="px-5 py-3.5 border-t border-rule bg-night/60 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
           <slot name="footer" />
         </footer>
       {/if}

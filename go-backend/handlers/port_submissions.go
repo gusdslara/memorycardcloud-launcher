@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"go-backend/database"
+	"go-backend/internal/catalog"
 	"go-backend/models"
 
 	"github.com/gofiber/fiber/v2"
@@ -701,9 +703,19 @@ func portSubMarkReviewed(c *fiber.Ctx, s *models.PortSubmission) {
 // AdminApprovePortSubmission: POST /api/admin/ports/submissions/:id/approve
 // Optional body {"payload": {...PortItem}} replaces the submitted port (edit-then-approve).
 func AdminApprovePortSubmission(c *fiber.Ctx) error {
-	s, err := portSubLoad(c)
-	if s == nil {
-		return err
+	var s *models.PortSubmission
+	if c.Params("id") == "" {
+		admin, err := reviewUser(c)
+		if err != nil {
+			return c.SendStatus(fiber.StatusUnauthorized)
+		}
+		s = &models.PortSubmission{UserID: admin.ID, UserEmail: admin.Email, UserName: admin.Name}
+	} else {
+		var err error
+		s, err = portSubLoad(c)
+		if s == nil {
+			return err
+		}
 	}
 	if len(c.Body()) > portSubMaxBody {
 		return c.Status(fiber.StatusRequestEntityTooLarge).JSON(fiber.Map{"message": "Envio grande demais (máximo 32 KB)"})
@@ -734,6 +746,15 @@ func AdminApprovePortSubmission(c *fiber.Ctx) error {
 	database.DB.Model(&models.PortSubmission{}).Where("status = ? AND port_id = ? AND id <> ?", models.PortSubmissionApproved, p.ID, s.ID).Count(&clash)
 	if clash > 0 {
 		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"message": "Já existe um port da comunidade aprovado com o id \"" + p.ID + "\". Edite o id.", "field": "id"})
+	}
+	if s.ID == 0 {
+		ctx, cancel := context.WithTimeout(c.UserContext(), 45*time.Second)
+		defer cancel()
+		for _, platform := range p.SupportedOS {
+			if err := catalog.CheckPortDownload(ctx, platform, p.DownloadURLs[platform]); err != nil {
+				return portSubBadField(c, portSubErr("downloadUrl", err.Error()))
+			}
+		}
 	}
 	if err := portSubApply(s, &p); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Erro ao aprovar"})

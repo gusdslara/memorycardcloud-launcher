@@ -287,8 +287,24 @@
   $: if (!isLoading && $pendingInstall?.kind === "port") {
     const req = $pendingInstall;
     pendingInstall.set(null);
-    const port = allPorts.find((p) => p.id === (PORT_ID_ALIASES[req.id] ?? req.id)) ?? findPort(req.id);
-    if (!port) toast.add("Esse port não está no catálogo desta versão do app. Atualize o MemoryCard.", "error", 6000);
+    openRequestedPort(req.id);
+  }
+
+  let requestSequence = 0;
+  async function openRequestedPort(id: string) {
+    const seq = ++requestSequence;
+    const key = PORT_ID_ALIASES[id] ?? id;
+    let port = allPorts.find((p) => p.id === key) ?? findPort(id);
+    if (!port) {
+      const updated = await PortsService.getAllPorts(true);
+      if (seq !== requestSequence) return;
+      port = updated.find((p) => p.id === key);
+      if (port && !allPorts.some((p) => p.id === key)) {
+        allPorts = [...allPorts, port];
+        rebuildIndexes();
+      }
+    }
+    if (!port) toast.add("Não foi possível localizar esse port no catálogo. Confira a conexão e tente novamente.", "error", 6000);
     else if (planFor(port, currentPlatform).mode === "unavailable")
       toast.add(`${port.name} não tem versão para ${PLATFORM_NAME[currentPlatform]}.`, "info", 6000);
     else open(port);

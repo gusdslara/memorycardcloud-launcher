@@ -231,7 +231,7 @@
   let expanded = $state(new Set<string>());
   let details = $state<Record<string, Detail | "loading" | "error">>({});
   let buildJob = $state("art");
-  let buildOffline = $state(true);
+  let buildOffline = $state(false);
   let listOpen = $state(true);
 
   const sc = $derived(status?.scraper);
@@ -439,6 +439,7 @@
         {/if}
 
         <dl class="kv">
+          <div><dt>Backup local</dt><dd>{sc.config.mirror ? `${num(sc.mirrors.stored)} arquivos salvos · ${num(sc.mirrors.failing)} com erro` : "Desativado"}</dd></div>
           <div><dt>Última execução</dt><dd title={full(lastRun?.finishedAt)}>{when(lastRun?.finishedAt)}{lastRun ? ` · ${duration(lastRun.startedAt, lastRun.finishedAt)}` : ""}</dd></div>
           <div><dt>Próxima</dt><dd title={full(sc.nextRunAt)}>{sc.loop ? (sc.running ? "rodando agora" : when(sc.nextRunAt)) : "timer desligado"}</dd></div>
           {#if lastRun}
@@ -787,14 +788,27 @@
   }
   .bots {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
     gap: var(--s-3);
   }
   .bot {
     display: grid;
     align-content: start;
-    gap: var(--s-3);
+    padding: clamp(1rem, 3vw, 1.75rem);
+    gap: var(--s-4);
     min-width: 0;
+  }
+  .bot:first-child {
+    grid-column: 1 / -1;
+    border-top: 3px solid var(--focus);
+  }
+  .bot:first-child .kv {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 1rem;
+  }
+  .bot:first-child .kv div {
+    display: flex;
+    flex-direction: column;
   }
   .bot-h {
     display: flex;

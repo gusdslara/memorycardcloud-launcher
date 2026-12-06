@@ -63,12 +63,13 @@ export class PortsService {
    * Fetch all ports: curated default + approved community ports (never over a curated id)
    * + user-added custom ports of this device.
    */
-  static async getAllPorts(): Promise<PortItem[]> {
+  static async getAllPorts(force = false): Promise<PortItem[]> {
     const reserved = [...ALL_PORTS.map((p) => p.id), ...Object.keys(PORT_ID_ALIASES)];
     setKnownPortIds(reserved);
     const [customPorts, community] = await Promise.all([
       this.getCustomPorts(),
-      loadCommunityPorts(API_BASE_URL).catch(() => [] as PortItem[]),
+      loadCommunityPorts(API_BASE_URL, { force }).catch(() => [] as PortItem[]),
+      force ? CatalogApi.load(true) : undefined,
     ]);
     // ports que o servidor já tem e este app ainda não (do cache; PortsView recarrega quando o catálogo chega)
     const live = CatalogApi.cachedNewPorts();

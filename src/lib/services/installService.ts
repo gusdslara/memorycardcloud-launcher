@@ -219,7 +219,7 @@ export class InstallService {
         const asset = await resolveAsset();
         if (!asset) throw new Error("Não encontramos o instalador da última versão.");
         if (!isTauri()) {
-          await this.openUrl(asset.url);
+          await this.openUrl(asset.mirrorUrl || asset.url);
           return { plan, result: "opened", asset, message: "Download iniciado no navegador." };
         }
         const unlisten = opts.onProgress ? await this.onProgress(item.id, opts.onProgress) : null;

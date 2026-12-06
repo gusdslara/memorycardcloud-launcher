@@ -186,6 +186,7 @@ func main() {
 	adminGroup.Delete("/app-releases/:id", handlers.AdminDeleteAppRelease)
 
 	// Community port submissions ("Enviar para aprovação" in the app)
+	adminGroup.Post("/ports/manual", handlers.AdminApprovePortSubmission)
 	adminGroup.Get("/ports/submissions", handlers.AdminListPortSubmissions)
 	adminGroup.Post("/ports/submissions/:id/approve", handlers.AdminApprovePortSubmission)
 	adminGroup.Post("/ports/submissions/:id/reject", handlers.AdminRejectPortSubmission)

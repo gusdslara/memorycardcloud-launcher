@@ -73,12 +73,12 @@
     border-radius: var(--r-lg);
     background: var(--panel);
     color: var(--ink);
-    width: min(440px, calc(100vw - 32px));
+    width: min(520px, calc(100vw - 32px));
     max-height: calc(100dvh - 32px);
     box-shadow: 0 24px 64px rgb(0 0 0 / 0.5);
   }
   .modal.md {
-    width: min(600px, calc(100vw - 32px));
+    width: min(800px, calc(100vw - 32px));
   }
   .modal.danger {
     border-color: rgb(229 84 106 / 0.5);
@@ -88,7 +88,10 @@
     backdrop-filter: blur(2px);
   }
   .box {
-    display: grid;
+    box-sizing: border-box;
+    max-height: calc(100dvh - 36px);
+    display: flex;
+    flex-direction: column;
     gap: var(--s-4);
     padding: var(--s-6);
   }
@@ -109,8 +112,8 @@
     flex-shrink: 0;
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
     margin: -6px -6px 0 0;
     border: 0;
     border-radius: var(--r-sm);
@@ -123,9 +126,13 @@
     color: var(--ink);
   }
   .content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     display: grid;
-    gap: var(--s-3);
-    font-size: 14px;
+    gap: var(--s-4);
+    min-width: 0;
+    font-size: 16px;
     color: var(--ink-2);
     line-height: 1.55;
   }

@@ -5,10 +5,11 @@ import type { Game, CloudSave, SaveMetadata, BackupResult, CloudCheckResult } fr
 
 import { API_BASE_URL } from "../config";
 
-async function refreshToken(): Promise<string | null> {
+async function refreshToken(signal?: AbortSignal | null): Promise<string | null> {
     try {
         const response = await fetch(`${API_BASE_URL}/refresh`, {
             method: 'POST',
+            signal,
             credentials: 'include', // Important for HttpOnly cookie
         });
 
@@ -30,9 +31,10 @@ async function refreshToken(): Promise<string | null> {
     }
 }
 
-async function handleAuthError() {
+async function handleAuthError(signal?: AbortSignal | null) {
     console.warn("Authentication failed (401). Attempting refresh...");
-    const newToken = await refreshToken();
+    const newToken = await refreshToken(signal);
+    if (signal?.aborted) throw signal.reason;
     if (!newToken) {
         console.error("Refresh failed or expired. Logging out.");
         auth.logout();
@@ -79,7 +81,7 @@ export async function customFetch(url: string, options: RequestInit = {}): Promi
     let response = await fetch(url, options);
 
     if (response.status === 401) {
-        const newToken = await handleAuthError();
+        const newToken = await handleAuthError(options.signal);
         // Retry
         options.headers = {
             ...options.headers,
@@ -230,16 +232,16 @@ export const AuthService = {
 
 export const RomService = {
     /** Library grouped by game: a .cue with its .bin tracks or a game folder comes as one entry. */
-    async listGames(params: { q?: string; console?: string; extension?: string; page?: number } = {}) {
+    async listGames(params: { q?: string; console?: string; extension?: string; page?: number } = {}, signal?: AbortSignal) {
         const query = new URLSearchParams({ group: "games", limit: "60" });
         if (params.q) query.set("q", params.q);
         if (params.console && params.console !== "All") query.set("console", params.console);
         if (params.extension && params.extension !== "All") query.set("extension", params.extension);
         if (params.page) query.set("page", String(params.page));
-        const res = await customFetch(`${API_BASE_URL}/roms?${query.toString()}`);
+        const res = await customFetch(`${API_BASE_URL}/roms?${query.toString()}`, { signal });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err.message || `Failed to fetch ROMs (HTTP ${res.status})`);
+            throw Object.assign(new Error(err.message || `Falha ao carregar a biblioteca (HTTP ${res.status})`), { status: res.status });
         }
         return res.json();
     },

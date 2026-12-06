@@ -20,7 +20,36 @@ const gh = (
   extra: Partial<ReleaseSource> = {},
 ): ReleaseSource => ({ provider: "github", repo, assets, ...extra });
 
+const codAndroid: PortItem[] = Object.entries({
+  aw: "Advanced Warfare",
+  ghosts: "Ghosts",
+  mw3: "Modern Warfare 3",
+  mw2: "Modern Warfare 2",
+  cod4: "Modern Warfare",
+  waw: "World at War",
+  bo1: "Black Ops",
+  bo3: "Black Ops III",
+}).map(([slug, title]) => {
+  const repo = `yassinsolim/${slug}-recomp`;
+  const game = `Call of Duty: ${title}`;
+  return {
+    alternativeOf: slug === "bo3" ? "bo3-recomp" : slug === "mw2" ? "mw2-recompiled" : undefined,
+    id: `cod-${slug}-android`, name: game, projectName: game, author: "yassinsolim",
+    console: "Xbox 360", portType: "recomp", githubRepo: repo,
+    websiteUrl: `https://github.com/${repo}`, supportedOs: ["android"],
+    description: `Recompilação de ${game} do Xbox 360 para Android ARM64.`,
+    release: gh(repo, { android: `^${slug}-recomp-v.*\\.apk$` }),
+    downloadUrls: {}, executableNames: {}, unofficial: true,
+    romRequirements: {
+      fileType: "file", extensions: [".iso"], handledInApp: true,
+      fileDescription: "Imagem dos discos originais de Xbox 360",
+      instructions: "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360.",
+    },
+  };
+});
+
 const CORE_PORTS: PortItem[] = [
+  ...codAndroid,
   // ==========================================
   // NINTENDO 64
   // ==========================================

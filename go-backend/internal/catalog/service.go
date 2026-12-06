@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"archive/zip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -21,6 +22,7 @@ import (
 )
 
 type Config struct {
+	ApprovedPorts  func() ([]string, error)
 	DataDir        string
 	CatalogPath    string // optional override of the embedded catalog.json
 	PublicBaseURL  string // e.g. https://memorycard.cloud (absolute URLs in responses)
@@ -165,10 +167,11 @@ type RunProgress struct {
 }
 
 type Service struct {
-	cfg    Config
-	cat    *Catalog
-	client *http.Client
-	blobs  blobStore
+	community []*Item
+	cfg       Config
+	cat       *Catalog
+	client    *http.Client
+	blobs     blobStore
 
 	mu      sync.Mutex
 	state   *State
@@ -216,6 +219,9 @@ func New(cfg Config) (*Service, error) {
 	}
 	if n := len(st.Runs); n > 0 {
 		s.lastRun = st.Runs[n-1]
+	}
+	if err := s.updateCommunity(); err != nil {
+		log.Printf("[catalog] community: %v", err)
 	}
 	s.build.init(cfg)
 	s.rebuildResponse()
@@ -374,7 +380,14 @@ func (s *Service) refresh(ctx context.Context, force bool, trigger string) (RunS
 	defer s.setProgress("", 0, 0, "")
 
 	// 1) one request per due source
-	sources := s.cat.Sources()
+	if err := s.updateCommunity(); err != nil {
+		log.Printf("[catalog] community: %v", err)
+		stats.Errors++
+	}
+	s.mu.Lock()
+	items := append(append([]*Item{}, s.cat.Items...), s.community...)
+	s.mu.Unlock()
+	sources := (&Catalog{Items: items}).Sources()
 	for i, ref := range sources {
 		if ctx.Err() != nil {
 			break
@@ -432,7 +445,7 @@ func (s *Service) refresh(ctx context.Context, force bool, trigger string) (RunS
 
 	// 2) resolve each item/platform from the cached releases (no network)
 	s.mu.Lock()
-	s.resolveAllLocked()
+	s.resolveAllLocked(items)
 	s.mu.Unlock()
 	s.rebuildResponse()
 
@@ -501,8 +514,8 @@ func jitter(d time.Duration) time.Duration {
 }
 
 // resolveAllLocked maps every item/platform to its current official file.
-func (s *Service) resolveAllLocked() {
-	for _, it := range s.cat.Items {
+func (s *Service) resolveAllLocked(items []*Item) {
+	for _, it := range items {
 		for _, platform := range Platforms {
 			key := resolvedKey(it.ID, platform)
 			var next *Resolved
@@ -543,12 +556,16 @@ func fileName(u string) string {
 
 // mirrorPending downloads official files that are not stored yet.
 func (s *Service) mirrorPending(ctx context.Context, now time.Time) (int, int64) {
-	type job struct{ url, name string }
+	type job struct {
+		url, name string
+		client    *http.Client
+	}
 	var jobs []job
 	s.mu.Lock()
 	selected := s.mirrorSelectionLocked()
-	for _, r := range s.state.Resolved {
-		if !selected[r.OfficialURL] {
+	queued := map[string]bool{}
+	for key, r := range s.state.Resolved {
+		if queued[r.OfficialURL] || !selected[r.OfficialURL] {
 			continue
 		}
 		m := s.state.Mirrors[r.OfficialURL]
@@ -559,8 +576,14 @@ func (s *Service) mirrorPending(ctx context.Context, now time.Time) (int, int64)
 		if s.blobs.has(m.SHA256) || now.Before(m.NextAttemptAt) {
 			continue
 		}
-		jobs = append(jobs, job{r.OfficialURL, r.AssetName})
+		client := s.client
+		if strings.HasPrefix(key, "community~") {
+			client = communityHTTP
+		}
+		queued[r.OfficialURL] = true
+		jobs = append(jobs, job{r.OfficialURL, r.AssetName, client})
 	}
+	s.progress = RunProgress{Phase: "mirror", Total: len(jobs)}
 	s.mu.Unlock()
 
 	var (
@@ -578,9 +601,14 @@ func (s *Service) mirrorPending(ctx context.Context, now time.Time) (int, int64)
 		go func(j job) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			sha, size, _, _, _, err := s.downloadBlob(ctx, j.url, s.cfg.MaxMirrorBytes, nil)
+			sha, size, _, _, _, err := s.downloadWith(ctx, j.client, j.url, s.cfg.MaxMirrorBytes, nil)
+			if err == nil && strings.HasSuffix(strings.ToLower(j.name), ".apk") {
+				err = verifyAPK(s.blobs.path(sha))
+			}
 			s.mu.Lock()
 			defer s.mu.Unlock()
+			s.progress.Done++
+			s.progress.Current = j.name
 			m := s.state.Mirrors[j.url]
 			if err != nil {
 				m.Failures++
@@ -782,12 +810,17 @@ func (s *Service) rebuildResponse() {
 			emus = append(emus, b)
 		}
 	}
+	communityLive := map[string]liveInfo{}
+	for _, it := range s.community {
+		communityLive[strings.TrimPrefix(it.ID, "community~")] = s.liveLocked(it)
+	}
 	updated := s.lastRun.FinishedAt
 	s.mu.Unlock()
 
 	body, _ := json.Marshal(map[string]any{
 		"schemaVersion": s.cat.SchemaVersion,
 		"updatedAt":     updated,
+		"communityLive": communityLive,
 		"ports":         ports,
 		"emulators":     emus,
 		"emulatorPicks": s.cat.EmulatorPicks,
@@ -797,4 +830,18 @@ func (s *Service) rebuildResponse() {
 	s.respMu.Lock()
 	s.response, s.respETag, s.itemResp = body, `"`+hex.EncodeToString(sum[:8])+`"`, items
 	s.respMu.Unlock()
+}
+
+func verifyAPK(path string) error {
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		return err
+	}
+	defer archive.Close()
+	for _, entry := range archive.File {
+		if entry.Name == "AndroidManifest.xml" && entry.UncompressedSize64 > 0 {
+			return nil
+		}
+	}
+	return errors.New("arquivo sem manifesto de APK")
 }

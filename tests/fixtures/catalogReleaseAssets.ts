@@ -1752,9 +1752,9 @@ export const CATALOG_RELEASE_ASSETS: Record<string, string[]> = {
   "DragonWarriorIV-windows-x64-1.0.159.zip"
  ],
  "arieco57/bo3-recomp": [
-  "BO3Recomp-mp-v0.1.2-x86_64.AppImage",
-  "BO3Recomp-v0.1.2-Android.apk",
-  "BO3Recomp-zm-v0.1.2-x86_64.AppImage",
+  "BO3Recomp-v0.2.0-x86_64.AppImage",
+  "BO3Recomp-v0.2.0-Android.apk",
+  "BO3Recomp-v0.2.0-iOS.ipa",
   "SHA256SUMS.txt"
  ],
  "armac911/Carmageddon-Android-Port": [

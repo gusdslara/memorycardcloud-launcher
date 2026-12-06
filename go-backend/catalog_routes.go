@@ -7,8 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"go-backend/database"
 	"go-backend/handlers"
 	"go-backend/internal/catalog"
+	"go-backend/models"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
@@ -30,7 +32,13 @@ func mountCatalog(app *fiber.App, admin fiber.Router) {
 		disabled("O catálogo está desativado neste servidor (CATALOG_ENABLED=false).")
 		return
 	}
-	svc, err := catalog.New(catalog.ConfigFromEnv())
+	cfg := catalog.ConfigFromEnv()
+	cfg.ApprovedPorts = func() ([]string, error) {
+		var rows []string
+		err := database.DB.Model(&models.PortSubmission{}).Where("status = ?", models.PortSubmissionApproved).Order("id").Pluck("payload", &rows).Error
+		return rows, err
+	}
+	svc, err := catalog.New(cfg)
 	if err != nil {
 		log.Printf("[catalog] disabled: %v", err)
 		disabled("O catálogo não carregou: " + err.Error())

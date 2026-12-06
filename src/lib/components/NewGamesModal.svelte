@@ -55,14 +55,14 @@
   {#if !st.recent.length}
     <EmptyState icon={Sparkles} title="Nada novo por aqui ainda" description="Quando um jogo novo chegar ao catálogo para {PLATFORM_LABEL[platform]}, ele aparece aqui e você recebe um aviso." />
   {:else}
-    <ul class="grid gap-2" aria-label="Jogos novos">
+    <ul class="grid gap-3" aria-label="Jogos novos">
       {#each st.recent as n (n.id)}
         {@const est = sizeOf(n)}
         {@const isNew = n.id > st.seenId}
         <li>
           <button
             type="button"
-            class="w-full text-left flex gap-3 p-2.5 rounded-md border transition-colors cursor-pointer {isNew ? 'border-action-border bg-action-bg hover:bg-panel-3' : 'border-rule bg-panel-2 hover:bg-panel-3'}"
+            class="w-full text-left flex gap-4 p-4 rounded-md border transition-colors cursor-pointer {isNew ? 'border-action-border bg-action-bg hover:bg-panel-3' : 'border-rule bg-panel-2 hover:bg-panel-3'}"
             on:click={() => view(n)}
           >
             <div class="w-14 shrink-0">
@@ -73,7 +73,7 @@
                 <p class="font-semibold text-ink leading-tight line-clamp-2">{n.game || n.name}</p>
                 {#if isNew}<Badge variant="action">Novo</Badge>{/if}
               </div>
-              <p class="text-xs text-muted truncate">{n.name !== n.game ? n.name : ""}{n.name !== n.game && n.console ? " · " : ""}{n.console && n.console !== "Outros" ? `de ${n.console}` : ""}</p>
+              <p class="text-sm text-muted break-words">{n.name !== n.game ? n.name : ""}{n.name !== n.game && n.console ? " · " : ""}{n.console && n.console !== "Outros" ? `de ${n.console}` : ""}</p>
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
                 <span class="inline-flex items-center gap-1" title="Espaço estimado depois de instalado: port {formatApproxBytes(est.portBytes)} + jogo {formatApproxBytes(est.gameBytes)} ({est.gameNote.toLowerCase()})">
                   <Download size={14} strokeWidth={2} class="text-muted" />
