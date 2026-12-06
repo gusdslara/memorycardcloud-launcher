@@ -57,7 +57,8 @@ args=(--platforms "$PLATFORMS" --continue-on-error)
 [[ -n "${APP_RELEASE_NOTES:-}" ]] && args+=(--notes "$APP_RELEASE_NOTES")
 [[ -n "${ANDROID_TARGETS:-}" ]] && args+=(--android-targets "$ANDROID_TARGETS")
 if [[ -n "${MEMORYCARD_ADMIN_EMAIL:-}" && -n "${MEMORYCARD_ADMIN_PASSWORD:-}" ]]; then
-  args+=(--publish)
+  # o apps-hub (apps.gustavolara.pro) não existe na VPS: publica só em /baixar
+  args+=(--publish --no-apps-hub)
 else
   warn "ADMIN_EMAIL/ADMIN_PASSWORD ausentes no .env: compila mas não publica."
 fi

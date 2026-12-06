@@ -12,7 +12,7 @@ import (
 // the site, local dev servers and the Tauri webview of the app on every OS
 // (tauri://localhost on macOS/iOS/Linux, http(s)://tauri.localhost on Windows/Android).
 const DefaultCORSOrigins = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://localhost:5174,http://localhost:1420," +
-	"https://memorycard.cloud,https://www.memorycard.cloud,https://memorycard.digital,https://www.memorycard.digital," +
+	"https://memorycard.cloud,https://www.memorycard.cloud," +
 	"tauri://localhost,http://tauri.localhost,https://tauri.localhost"
 
 // CORSOrigins merges CORS_ORIGINS (extra origins) with the defaults. CORS_ORIGINS used to

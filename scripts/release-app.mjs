@@ -14,6 +14,8 @@
  *   --apps-hub                 publica em https://apps.gustavolara.pro (apps-hub/publish.py, APP_ID "memorycard"),
  *                              a ÚNICA fonte de atualização do app: tauri.json (desktop) e android.json (gl-updater).
  *                              --publish já inclui isto. Pasta do apps-hub: $APPS_HUB_DIR ou ../../apps-hub.
+ *   --no-apps-hub              com --publish, publica só em /admin (/baixar), sem o apps-hub (a VPS usa isto:
+ *                              o apps-hub fica no PC; publique nele com um release local)
  *   --notes "…"                novidades mostradas no app e na página /baixar
  *   --skip-build               só publica o que já está compilado
  *   --if-changed               pula a plataforma se o código do app não mudou desde a última build
@@ -123,7 +125,7 @@ const withUpdaterFallback = (args) => (noUpdaterConfig ? [...args, "--config", n
 const APPS_HUB_ID = "memorycard";
 const appsHubDir = path.resolve(root, process.env.APPS_HUB_DIR || path.join("..", "..", "apps-hub"));
 const appsHubPublish = path.join(appsHubDir, "publish.py");
-const appsHubOn = flag("apps-hub") || flag("publish");
+const appsHubOn = (flag("apps-hub") || flag("publish")) && !flag("no-apps-hub");
 if (appsHubOn && !existsSync(appsHubPublish)) die(`apps-hub não encontrado em ${appsHubPublish} (defina APPS_HUB_DIR)`);
 /** Alvos do tauri-plugin-updater ("{os}-{arch}") por plataforma desta receita. */
 const HUB_TAURI_TARGETS = { windows: "windows-x86_64", linux: "linux-x86_64", macos: "darwin-x86_64,darwin-aarch64" };
