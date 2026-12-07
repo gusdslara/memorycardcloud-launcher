@@ -386,10 +386,14 @@ function titleFirst(description) {
   if (t.split(/\s+/).length > 8 || /\b(this|my|our|project|repository|repo|engine|toolkit|framework|tool|tools|library|static|native|game engine|games|work in progress|wip|alpha|beta|early|experimental|official|unofficial|open[- ]source|cross[- ]platform|modern|enhanced|improved)\b/i.test(t)) return null;
   return [d, t];
 }
+// Stop at the target platform, keeping titles such as "Need for Speed" intact.
+const platformSuffix = /\s+(?:for|to)\s+(?=(?:the\s+|modern\s+)?(?:windows|linux|mac|macos|android|ios|iphone|pc|sony|nintendo|playstation|ps\d|psx|psp|vita|xbox|switch|dreamcast|web|browsers?|arm|desktop|mobile|handhelds?|sega|game\s?boy|gba|nds|3ds|wii|n64|dos|amiga|retro|modern|[0-9]))/i;
 function gameFromRepo(repo, description) {
-  const m = titleFirst(description) ?? /\b(?:port|decompilation|recompilation|recomp|reimplementation|re-implementation|recreation|reconstruction|remake|rewrite) (?:of|for) (?:the )?(?:original )?(?:(?:xbox|ps2|ps3|xbox 360|pc) version of )?(?:the )?([A-Z0-9][^()\n]*?)(?:\s*\(|\s+(?:for|to)\s+(?=(?i:(?:the\s+|modern\s+)?(?:windows|linux|mac|macos|android|ios|iphone|pc|sony|nintendo|playstation|ps\d|psx|psp|vita|xbox|switch|dreamcast|web|browsers?|arm|desktop|mobile|handhelds?|sega|game\s?boy|gba|nds|3ds|wii|n64|dos|amiga|retro|modern|[0-9])))|\s+on\s|\s+from\s|\s+using\s|\s+in\s+(?=C\b|C\+\+|C#|Rust|Go\b|Zig|Java|TypeScript|JavaScript|Python|Lua|SDL|Godot|Unity|pure\s)|\s+with\s|\s+via\s|\s+built\s|\s+based\s|[.;]|,\s|\s+-\s|\s+·\s|$)/.exec(description ?? "");
+  const leadingTitle = titleFirst(description);
+  const m = leadingTitle ?? /\b(?:port|decompilation|recompilation|recomp|reimplementation|re-implementation|recreation|reconstruction|remake|rewrite) (?:of|for) (?:the )?(?:original )?(?:(?:xbox|ps2|ps3|xbox 360|pc) version of )?(?:the )?([A-Z0-9][^()\n]*?)(?:\s*\(|\s+on\s|\s+from\s|\s+using\s|\s+in\s+(?=C\b|C\+\+|C#|Rust|Go\b|Zig|Java|TypeScript|JavaScript|Python|Lua|SDL|Godot|Unity|pure\s)|\s+with\s|\s+via\s|\s+built\s|\s+based\s|[.;]|,\s|\s+-\s|\s+·\s|$)/.exec(description ?? "");
   if (!m) return null;
-  const title = m[1]
+  const game = leadingTitle ? m[1] : m[1].split(platformSuffix, 1)[0];
+  const title = game
     // "A playable preview of X", "Nightly builds of the X", "Source-only X", "DOS shoot-em-up X"
     .replace(/^(?:(?:a )?playable preview of|nightly builds of(?: the)?|source-only|work[- ]in[- ]progress|wip|matching|ai-assisted|(?:the )?(?:dos|amiga|classic|arcade) (?:shoot-?'?em-?up|game|platformer))\s+/gi, "")
     .replace(/^.*?\b(?:version|release) of (?:the )?/i, "") // "Xbox 360 version of Grand Theft Auto IV"

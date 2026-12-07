@@ -19,6 +19,7 @@ RUN npm --prefix landing ci --no-audit --no-fund
 COPY src ./src
 COPY static ./static
 COPY scripts ./scripts
+RUN for script in scripts/catalog/*.mjs; do node --check "$script" || exit 1; done
 COPY landing ./landing
 COPY go-backend/internal/catalog/catalog.json ./go-backend/internal/catalog/catalog.json
 
