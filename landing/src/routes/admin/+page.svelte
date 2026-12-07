@@ -11,6 +11,7 @@
   import AdminSection from "$lib/components/AdminSection.svelte";
   import AdminPortSubmissions from "$lib/components/AdminPortSubmissions.svelte";
   import AdminScrapeBots from "$lib/components/AdminScrapeBots.svelte";
+  import ManualPortForm from "$lib/components/ManualPortForm.svelte";
   import AdminPortHunter from "$lib/components/AdminPortHunter.svelte";
   import AdminGameRequests from "$lib/components/AdminGameRequests.svelte";
   import AdminComments from "$lib/components/AdminComments.svelte";
@@ -18,17 +19,22 @@
   import ConfirmHost from "$lib/components/ConfirmHost.svelte";
   import { confirmDialog } from "$lib/confirm";
 
-  type AdminTab = "usuarios" | "roms" | "jogos" | "app" | "ports" | "cacador" | "novidades" | "comentarios" | "robos";
+  type AdminTab = "usuarios" | "roms" | "jogos" | "app" | "ports" | "cacador" | "novidades" | "comentarios" | "robos" | "discover" | "cadastro" | "ports-build" | "art" | "media";
   const TABS: { id: AdminTab; label: string }[] = [
     { id: "usuarios", label: "Usuários" },
     { id: "roms", label: "Biblioteca de ROMs" },
     { id: "jogos", label: "Jogos nativos" },
     { id: "app", label: "Builds do app" },
     { id: "ports", label: "Ports da comunidade" },
+    { id: "cadastro", label: "Cadastrar port" },
     { id: "cacador", label: "Caçador de ports" },
     { id: "novidades", label: "Novidades" },
     { id: "comentarios", label: "Comentários" },
-    { id: "robos", label: "Robôs de capas" },
+    { id: "robos", label: "Sincronização e backup" },
+    { id: "discover", label: "Descoberta de repositórios" },
+    { id: "ports-build", label: "Montagem do catálogo" },
+    { id: "art", label: "Capas dos jogos" },
+    { id: "media", label: "Gameplay e metadados" },
   ];
   let adminTab = $state<AdminTab>("usuarios");
   let foldersOpen = $state(false);
@@ -78,6 +84,11 @@
   let ready = $state(false);
   let denied = $state(false);
   let cfg = $state<Config | null>(null);
+  let configError = $state("");
+  async function readDrive() {
+    configError = "";
+    try { await loadConfig(); } catch(e) { configError = (e as Error).message; }
+  }
   let consoles = $state<ConsoleRow[]>([]);
   let cache = $state<CacheStatus | null>(null);
   let notice = $state<{ kind: "ok" | "warn"; text: string } | null>(null);
@@ -108,8 +119,9 @@
       ready = true;
       return;
     }
-    await Promise.all([loadConfig(), loadCache()]);
     ready = true;
+    void readDrive();
+    void loadCache();
     timer = setInterval(() => {
       if (cache?.running || cache?.syncing) loadCache();
     }, 3000);
@@ -190,16 +202,18 @@
       <p class="muted lead">Jogos que aparecem na aba de cada sistema (Windows, Android…). Envie um pacote por plataforma: o servidor identifica o executável, o APK e os dados do Android.</p>
     {:else if adminTab === "app"}
       <p class="muted lead">Instaladores do MemoryCard. A página /baixar e o atualizador automático usam sempre a build mais nova de cada sistema.</p>
+    {:else if adminTab === "cadastro"}
+      <p class="muted lead">Adicione um port pelo jogo, pelo repositório ou por um instalador que você já baixou.</p>
     {:else if adminTab === "ports"}
       <p class="muted lead">Ports e recomps enviados pelos jogadores no app. Aprovados entram no catálogo de todo mundo; recusados mostram o motivo ao autor.</p>
     {:else if adminTab === "cacador"}
       <p class="muted lead">Pedidos dos jogadores e o robô que procura no GitHub ports com build de verdade (inclusive APK/EXE dentro de .zip). Acompanhe a busca ao vivo.</p>
     {:else if adminTab === "novidades"}
-      <p class="muted lead">Jogos novos que o app mostra no modal e na notificação de todos. Aqui você liga a agenda do robô caçador, deixa ele publicar sozinho e esconde ou ajusta cada novidade.</p>
+      <p class="muted lead">Jogos novos que o app mostra no modal e na notificação de todos. Ajuste o anúncio, a capa e a visibilidade de cada novidade.</p>
     {:else if adminTab === "comentarios"}
       <p class="muted lead">Comentários mais recentes de todos os ports, para moderar.</p>
-    {:else if adminTab === "robos"}
-      <p class="muted lead">Robôs que buscam capas, logos e novos ports: o que falta, o que cada fonte respondeu e quando rodaram. Dá para raspar de novo um jogo ou rodar tudo.</p>
+    {:else if ["robos", "discover", "ports-build", "art", "media"].includes(adminTab)}
+      <p class="muted lead">Acompanhe a execução, consulte os resultados e inicie uma atualização.</p>
     {:else}
       <p class="muted lead">
         Seus dumps no Google Drive, copiados para o SSD do servidor. Escolha as pastas, diga de qual console é cada uma e o servidor
@@ -209,11 +223,15 @@
   </header>
 
   {#if ready && !denied}
-    <div class="segmented admintabs" role="tablist" aria-label="Área">
-      {#each TABS as t (t.id)}
-        <button class="chip" role="tab" aria-selected={adminTab === t.id} onclick={() => setTab(t.id)}>{t.label}</button>
+    <nav class="admin-nav" aria-label="Navegação do superadmin">
+      {#each ["Operação", "Robôs"] as group}
+        <div><h2>{group}</h2><div class="admintabs">
+          {#each TABS.filter(t => ["cacador","robos","discover","ports-build","art","media"].includes(t.id) === (group === "Robôs")) as t (t.id)}
+            <button class="chip" aria-pressed={adminTab === t.id} onclick={() => setTab(t.id)}>{t.label}</button>
+          {/each}
+        </div></div>
       {/each}
-    </div>
+    </nav>
   {/if}
 
   {#if notice}<p class="notice {notice.kind === 'ok' ? 'notice-success' : 'notice-warn'}" role="status">{notice.text}</p>{/if}
@@ -230,19 +248,20 @@
     <AdminAppReleases />
   {:else if adminTab === "ports"}
     <AdminPortSubmissions />
+  {:else if adminTab === "cadastro"}
+    <ManualPortForm />
   {:else if adminTab === "cacador"}
     <div class="stack">
       <AdminPortHunter />
+      <AdminNews hunter />
       <AdminGameRequests />
     </div>
   {:else if adminTab === "novidades"}
     <AdminNews />
   {:else if adminTab === "comentarios"}
     <AdminComments />
-  {:else if adminTab === "robos"}
-    <div class="cluster"><button class="btn btn-primary" onclick={() => setTab("cacador")}>Buscar ou adicionar ports</button>
-      <button class="btn btn-quiet" onclick={() => setTab("novidades")}>Configurar busca automática</button></div>
-    <AdminScrapeBots />
+  {:else if ["robos", "discover", "ports-build", "art", "media"].includes(adminTab)}
+    {#key adminTab}<AdminScrapeBots robot={adminTab === "ports-build" ? "ports" : adminTab} />{/key}
   {:else if cfg}
     <ServerStoragePanel google={false} collapsible />
 
@@ -321,16 +340,24 @@
     </AdminSection>
 
     <AdminRomsAccess />
+  {:else if configError}
+    <p class="notice notice-warn" role="alert">{configError}</p>
+    <button class="btn btn-quiet" onclick={readDrive}>Tentar carregar a biblioteca de novo</button>
+  {:else}<p role="status">Carregando a configuração da biblioteca…</p>
   {/if}
 </div>
 
 <ConfirmHost />
 
 <style>
+  .admin-nav {display:grid; gap:1rem; border-block:1px solid var(--rule);padding-block:1rem;}
+  .admin-nav > div {display:grid;grid-template-columns:6rem 1fr;align-items:start;gap:1rem}
+  .admin-nav h2 {font:600 var(--fs-sm) var(--body);color:var(--muted);margin:.9rem 0 0}
+  @media(max-width:700px){.admin-nav > div{grid-template-columns:1fr;gap:.35rem}.admin-nav h2{margin:0}}
   .admintabs {
-    justify-self: start;
-    max-width: 100%;
+    display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; max-width: 100%; border-radius: var(--r-md);
   }
+  .admintabs .chip { min-height: 44px; padding-inline: 1rem; }
   .page {
     padding-top: var(--s-10);
     display: grid;

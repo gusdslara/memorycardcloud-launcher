@@ -292,7 +292,9 @@
   $: cover = coverArt(port.projectName, port.images?.cover ?? port.coverUrl);
   $: logo = generatedArt(port.projectName)?.logo;
   let logoFailed = false;
-  $: backdrop = gameMeta?.shots?.[0]?.url ?? cover[0]?.url;
+  $: gameplay = $liveCatalog[port.id]?.images?.gameplay || port.gameplayUrl;
+  $: screenshots = [...(gameplay ? [{url: gameplay, source: "project"}] : []), ...(gameMeta?.shots ?? []).filter(s => s.url !== gameplay)];
+  $: backdrop = screenshots[0]?.url ?? cover[0]?.url;
   $: typeLabel = port.portType === "decomp" ? "Decompilação" : port.portType === "recomp" ? "Recompilação" : "Port nativo";
   $: reports = port.stats?.reports;
   $: runsPct = reports && reports.runs + reports.issues + reports.broken > 0
@@ -563,7 +565,7 @@
           {/if}
         {/key}
 
-        <ShotCarousel shots={gameMeta?.shots ?? []} title={port.projectName} loading={metaLoading} />
+        <ShotCarousel shots={screenshots} title={port.projectName} loading={metaLoading} />
 
         <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div class="min-w-0">

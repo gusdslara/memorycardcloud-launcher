@@ -36,7 +36,7 @@ func (s *Service) updateCommunity() error {
 	if err != nil {
 		return err
 	}
-	items := communityItems(rows, s.cat)
+	items := communityItems(rows, s.Catalog())
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	current := map[string]bool{}

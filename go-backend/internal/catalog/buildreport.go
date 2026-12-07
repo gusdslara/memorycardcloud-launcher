@@ -30,8 +30,7 @@ import (
 //go:embed build-report.json
 var embeddedBuildReport []byte
 
-// buildJobs are the scripts the admin may start (only when CATALOG_BUILD_ROOT points to the repository
-// and node is installed: the production image has no node, so there they are build-time only).
+// The production image ships this fixed set of Node jobs.
 var buildJobs = []struct {
 	ID, Label string
 	Scripts   []string
@@ -39,7 +38,7 @@ var buildJobs = []struct {
 	{"discover", "Descobrir ports (listas, Recompendium, busca do GitHub)", []string{"scripts/catalog/discover.mjs"}},
 	{"ports", "Montar o catálogo de ports", []string{"scripts/catalog/build-ports.mjs"}},
 	{"art", "Capas (build-art)", []string{"scripts/catalog/build-art.mjs"}},
-	{"media", "Capas + metadados (media:build)", []string{"scripts/catalog/build-art.mjs", "scripts/catalog/build-meta.mjs", "scripts/catalog/build-art.mjs"}},
+	{"media", "Gameplay e ficha técnica", []string{"scripts/catalog/build-meta.mjs"}},
 }
 
 const buildLogLines = 300
@@ -51,6 +50,9 @@ type buildRunner struct {
 	reportPath string
 	disabled   string // why the runner is off ("" = available)
 
+	cancel     context.CancelFunc
+	publish    func(string) error
+	exportPath string
 	running    bool
 	job        string
 	startedAt  time.Time
@@ -59,12 +61,14 @@ type buildRunner struct {
 	err        string
 	log        []string
 
+	lastByJob map[string]buildRunnerView
 	cacheMod  time.Time
 	cacheSize int64
 	cacheData []byte
 }
 
 func (b *buildRunner) init(cfg Config) {
+	b.lastByJob = make(map[string]buildRunnerView)
 	b.reportPath = cfg.BuildReportPath
 	if b.reportPath == "" && cfg.DataDir != "" {
 		b.reportPath = filepath.Join(cfg.DataDir, "build-report.json")
@@ -153,7 +157,9 @@ func (b *buildRunner) start(job string, offline bool, budget int) error {
 		return ErrBusy
 	}
 	b.running, b.job, b.startedAt, b.finishedAt, b.exitCode, b.err, b.log = true, job, time.Now(), time.Time{}, nil, "", nil
-	go b.run(scripts, offline, budget)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Hour)
+	b.cancel = cancel
+	go b.run(ctx, cancel, job, scripts, offline, budget)
 	return nil
 }
 
@@ -166,10 +172,12 @@ func (b *buildRunner) appendLog(line string) {
 	b.mu.Unlock()
 }
 
-func (b *buildRunner) run(scripts []string, offline bool, budget int) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Hour)
+func (b *buildRunner) run(ctx context.Context, cancel context.CancelFunc, job string, scripts []string, offline bool, budget int) {
 	defer cancel()
 	code, errMsg := 0, ""
+	if job != "discover" && b.publish != nil {
+		scripts = append(append([]string{}, scripts...), "scripts/export-catalog.ts")
+	}
 	for _, script := range scripts {
 		args := []string{"--experimental-strip-types", script}
 		if offline {
@@ -184,7 +192,7 @@ func (b *buildRunner) run(scripts []string, offline bool, budget int) {
 		b.appendLog("$ node " + strings.Join(args, " "))
 		cmd := exec.CommandContext(ctx, b.node, args...)
 		cmd.Dir = b.root
-		cmd.Env = append(os.Environ(), "CATALOG_BUILD_REPORT="+b.reportPath)
+		cmd.Env = append(os.Environ(), "CATALOG_BUILD_REPORT="+b.reportPath, "CATALOG_EXPORT_PATH="+b.exportPath)
 		pr, pw := io.Pipe()
 		cmd.Stdout, cmd.Stderr = pw, pw
 		done := make(chan struct{})
@@ -213,8 +221,15 @@ func (b *buildRunner) run(scripts []string, offline bool, budget int) {
 			break
 		}
 	}
+	if code == 0 && job != "discover" && b.publish != nil {
+		if err := b.publish(b.exportPath); err != nil {
+			code, errMsg = -1, err.Error()
+			b.appendLog(errMsg)
+		}
+	}
 	b.mu.Lock()
 	b.running, b.finishedAt, b.exitCode, b.err = false, time.Now(), &code, errMsg
+	b.lastByJob[job] = b.viewLocked(true)
 	b.mu.Unlock()
 }
 
@@ -246,6 +261,20 @@ func tp(t time.Time) *time.Time {
 func (b *buildRunner) view(withLog bool) buildRunnerView {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.viewLocked(withLog)
+}
+
+func (b *buildRunner) history() map[string]buildRunnerView {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := make(map[string]buildRunnerView, len(b.lastByJob))
+	for job, last := range b.lastByJob {
+		out[job] = last
+	}
+	return out
+}
+
+func (b *buildRunner) viewLocked(withLog bool) buildRunnerView {
 	v := buildRunnerView{Enabled: b.disabled == "", Reason: b.disabled, Running: b.running, Job: b.job,
 		StartedAt: tp(b.startedAt), FinishedAt: tp(b.finishedAt), ExitCode: b.exitCode, Error: b.err}
 	if withLog {
@@ -261,7 +290,7 @@ func jobViews() []buildJobView {
 		"discover": "node scripts/catalog/discover.mjs",
 		"ports":    "npm run catalog:build",
 		"art":      "npm run art:build",
-		"media":    "npm run media:build",
+		"media":    "npm run meta:build",
 	}
 	out := make([]buildJobView, 0, len(buildJobs))
 	for _, j := range buildJobs {

@@ -136,6 +136,7 @@
       reportSource?: string;
       reportPath?: string;
       runner: Runner;
+      history?: Record<string,Runner>;
       jobs: { id: string; label: string; command: string }[];
     };
   }
@@ -230,13 +231,15 @@
   let queued = $state(new Set<string>()); // ids re-scraping (until the server lists them as busy)
   let expanded = $state(new Set<string>());
   let details = $state<Record<string, Detail | "loading" | "error">>({});
-  let buildJob = $state("art");
+  let { robot }: { robot: string } = $props();
+  let buildJob = $derived(robot);
   let buildOffline = $state(false);
   let listOpen = $state(true);
 
   const sc = $derived(status?.scraper);
   const report = $derived(status?.build.report?.sections ?? {});
   const runner = $derived(status?.build.runner);
+  const currentJob = $derived(runner?.running && runner.job === robot ? runner : status?.build.history?.[robot] ?? (runner?.job === robot ? runner : undefined));
   const active = $derived(!!sc?.running || (sc?.jobs.length ?? 0) > 0 || !!runner?.running || queued.size > 0);
   const lastRun = $derived(sc?.lastRun);
   const mainCov = $derived(sc?.coverage[type === "port" ? "port:cover" : "emulator:logo"]);
@@ -256,6 +259,7 @@
 
   let seq = 0;
   async function loadItems(quiet = false) {
+    if (robot !== "robos") return;
     const my = ++seq;
     if (!quiet) itemsLoading = true;
     try {
@@ -300,12 +304,12 @@
   }
 
   // ---------------------------------------------------------------- actions
-  async function runNow() {
+  async function runNow(stop = false) {
     busy = "run";
     msg = null;
     try {
-      await api("/admin/scrape/run?force=1&retry=1", { method: "POST" });
-      msg = { kind: "ok", text: "Robô iniciado: confere todas as releases e tenta de novo as imagens que faltam." };
+      await api(stop ? "/admin/scrape/stop" : "/admin/scrape/run?force=1&retry=1", { method: "POST" });
+      msg = { kind: "ok", text: stop ? "Interrupção solicitada." : "Robô iniciado: confere todas as releases e tenta de novo as imagens que faltam." };
       await loadStatus();
     } catch (e) {
       msg = { kind: "warn", text: (e as Error).message };
@@ -333,11 +337,11 @@
     }
   }
 
-  async function runBuild() {
+  async function runBuild(stop = false) {
     busy = "build";
     msg = null;
     try {
-      await api(`/admin/scrape/build/run?job=${buildJob}${buildOffline ? "&offline=1" : ""}`, { method: "POST" });
+      await api(`/admin/scrape/build/${stop ? "stop" : "run"}?job=${buildJob}${buildOffline ? "&offline=1" : ""}`, { method: "POST" });
       await loadStatus();
     } catch (e) {
       msg = { kind: "warn", text: (e as Error).message };
@@ -416,7 +420,7 @@
   {:else if status && sc}
     <!-- ------------------------------------------------------------ bot cards -->
     <div class="bots">
-      <article class="card bot" aria-labelledby="bot-server">
+      {#if robot === "robos"}<article class="card bot" aria-labelledby="bot-server">
         <header class="bot-h">
           <span class="bot-ic"><Bot size={18} strokeWidth={1.75} /></span>
           <div class="bot-t">
@@ -461,24 +465,34 @@
         {/if}
 
         <div class="cluster">
-          <button class="btn btn-primary btn-sm" onclick={runNow} disabled={busy === "run" || sc.running}>
+          <button class="btn btn-primary btn-sm" onclick={() => runNow()} disabled={busy === "run" || sc.running}>
             <span class:spin={busy === "run" || sc.running}><RefreshCw size={16} /></span>{sc.running ? "Rodando…" : "Rodar agora"}
           </button>
+          {#if sc.running}<button class="btn btn-quiet" disabled={busy === "run"} onclick={() => runNow(true)}>Interromper</button>{/if}
           {#if sc.jobs.length}<span class="badge">{sc.jobs.length} raspagem{sc.jobs.length > 1 ? "s" : ""} avulsa{sc.jobs.length > 1 ? "s" : ""}</span>{/if}
         </div>
         <p class="fine">
-          {sc.config.steamGridDB ? "SteamGridDB ligado" : "Sem STEAMGRIDDB_API_KEY"} · {sc.config.githubToken ? "com GITHUB_TOKEN" : "sem GITHUB_TOKEN (limite de 60 req/h)"}
+          {sc.config.steamGridDB ? "SteamGridDB ligado" : "Fontes públicas de imagens"} · {sc.config.githubToken ? "com GITHUB_TOKEN" : "GitHub público"}
         </p>
       </article>
 
-      <article class="card bot" aria-labelledby="bot-art">
+      {:else if robot === "media"}
+      <article class="card bot"><header><h3>Capturas de gameplay e ficha técnica</h3></header>
+        {#if report.media}<dl class="kv">
+          <div><dt>Jogos com capturas</dt><dd>{num(report.media.withShots)} de {num(report.media.games)}</dd></div>
+          <div><dt>Capturas encontradas</dt><dd>{num(report.media.shots)}</dd></div>
+          <div><dt>Fichas preenchidas</dt><dd>{num(report.media.withMetadata)}</dd></div>
+          <div><dt>Última atualização</dt><dd>{when(report.media.at)}</dd></div>
+        </dl>{:else}<p class="muted">O primeiro relatório aparece após a execução.</p>{/if}
+      </article>
+      {:else if robot === "art"}<article class="card bot" aria-labelledby="bot-art">
         <header class="bot-h">
           <span class="bot-ic"><ImageIcon size={18} strokeWidth={1.75} /></span>
           <div class="bot-t">
-            <h3 id="bot-art">Capas no build</h3>
-            <p class="fine">build-art.mjs (Node, fora do servidor)</p>
+            <h3 id="bot-art">Cobertura de capas</h3>
+            <p class="fine">Resolução por jogo e projeto</p>
           </div>
-          {#if runner?.running && (runner.job === "art" || runner.job === "media")}<span class="badge badge-success"><span class="dot pulse"></span>rodando</span>
+          {#if runner?.running && runner.job === "art"}<span class="badge badge-success"><span class="dot pulse"></span>rodando</span>
           {:else if !art}<span class="badge">sem relatório</span>
           {:else if art.budgetExhausted || art.missingTotal > 0}<span class="badge badge-warn">incompleto</span>
           {:else}<span class="badge badge-success">ok</span>{/if}
@@ -497,80 +511,72 @@
             </div>
           </div>
         {:else}
-          <p class="muted small">Nenhum relatório ainda. Rode <code class="tag">npm run media:build</code> no repositório.</p>
+          <p class="muted small">O primeiro relatório aparece após a execução.</p>
         {/if}
       </article>
 
-      <article class="card bot" aria-labelledby="bot-ports">
+      {:else}<article class="card bot" aria-labelledby="bot-ports">
         <header class="bot-h">
           <span class="bot-ic"><Radar size={18} strokeWidth={1.75} /></span>
           <div class="bot-t">
-            <h3 id="bot-ports">Descoberta de ports</h3>
+            <h3 id="bot-ports">{robot === "discover" ? "Busca de repositórios" : "Catálogo de ports"}</h3>
             <p class="fine">discover.mjs + build-ports.mjs</p>
           </div>
-          {#if runner?.running && (runner.job === "ports" || runner.job === "discover")}<span class="badge badge-success"><span class="dot pulse"></span>rodando</span>
+          {#if runner?.running && runner.job === robot}<span class="badge badge-success"><span class="dot pulse"></span>rodando</span>
           {:else if !ports && !discover}<span class="badge">sem relatório</span>
           {:else if ports && ports.complete === false}<span class="badge badge-warn">incompleto</span>
           {:else if (discover?.errorTotal ?? 0) > 0}<span class="badge badge-warn">com erros</span>
           {:else}<span class="badge badge-success">ok</span>{/if}
         </header>
-        {#if ports || discover}
+        {#if robot === "ports" ? ports : discover}
           <dl class="kv">
-            {#if ports}
+            {#if robot === "ports" && ports}
               <div><dt>Catálogo</dt><dd title={full(ports.at)}>{num(ports.games)} jogos · {when(ports.at)}</dd></div>
               <div><dt>Mudanças</dt><dd><span class:good={ports.newTotal > 0}>+{num(ports.newTotal)} novos</span> · −{num(ports.removedTotal)} saíram</dd></div>
               <div><dt>Repositórios</dt><dd>{num(ports.reposEvaluated)} avaliados · {num(ports.excludedTotal)} descartados{ports.pendingRepos ? ` · ${num(ports.pendingRepos)} pendentes` : ""}</dd></div>
             {/if}
-            {#if discover}
+            {#if robot === "discover" && discover}
               <div><dt>Descoberta</dt><dd title={full(discover.at)}>{num(discover.entries)} entradas · {when(discover.at)}{discover.offline ? " · só cache" : ""}</dd></div>
               <div><dt>Erros de rede</dt><dd class:bad={discover.errorTotal > 0}>{num(discover.errorTotal)}</dd></div>
             {/if}
           </dl>
-          {#if ports?.errors?.length}<p class="notice notice-warn small">{ports.errors[0]}</p>{/if}
-          {#if discover?.errors?.length}
+          {#if robot === "ports" && ports?.errors?.length}<p class="notice notice-warn small">{ports.errors[0]}</p>{/if}
+          {#if robot === "discover" && discover?.errors?.length}
             <details class="more">
               <summary>Últimos erros da descoberta</summary>
               <ul class="plain mono-list">{#each discover.errors as e, i (i)}<li>{e}</li>{/each}</ul>
             </details>
           {/if}
         {:else}
-          <p class="muted small">Nenhum relatório ainda. Rode <code class="tag">npm run catalog:build</code> no repositório.</p>
+          <p class="muted small">O primeiro relatório aparece após a execução.</p>
         {/if}
-      </article>
+      </article>{/if}
     </div>
 
     <!-- ------------------------------------------------------------ build runner -->
-    <AdminSection title="Robôs de build (Node)" summary={runner?.enabled ? "Rodar os scripts do catálogo neste servidor" : "Rodam fora do servidor, no repositório"}>
+    {#if robot !== "robos"}<AdminSection title="Controle de execução" summary="Iniciar, interromper e acompanhar o registro do robô" open={true}>
       {#snippet badges()}
         {#if runner?.running}<span class="badge badge-success"><span class="dot pulse"></span>{runner.job}</span>
-        {:else if runner?.exitCode != null && runner.exitCode !== 0}<span class="badge badge-danger">falhou ({runner.exitCode})</span>{/if}
+        {:else if currentJob?.exitCode != null && currentJob.exitCode !== 0}<span class="badge badge-danger">falhou ({currentJob.exitCode})</span>{/if}
         {#if status?.build.reportSource}<span class="badge">relatório: {status.build.reportSource === "runtime" ? "deste servidor" : "embutido no build"}</span>{/if}
       {/snippet}
       {#if runner?.enabled}
         <div class="cluster">
-          <label class="field">Script
-            <select bind:value={buildJob} disabled={runner.running}>
-              {#each status.build.jobs as j (j.id)}<option value={j.id}>{j.label}</option>{/each}
-            </select>
-          </label>
           <label class="check"><input type="checkbox" bind:checked={buildOffline} disabled={runner.running} /> Só cache (sem rede)</label>
-          <button class="btn btn-quiet btn-sm" onclick={runBuild} disabled={runner.running || busy === "build"}><Play size={16} /> Rodar script</button>
+          <button class="btn btn-quiet btn-sm" onclick={() => runBuild()} disabled={runner.running || busy === "build"}><Play size={16} /> Iniciar execução</button>
+          {#if runner.running && runner.job === robot}<button class="btn btn-quiet" onclick={() => runBuild(true)}>Interromper</button>{/if}
         </div>
-        <p class="fine">Sem "só cache" a execução completa leva bastante tempo e faz muitas requisições. Os arquivos gerados mudam no repositório do servidor.</p>
       {:else}
-        <p class="muted small">{runner?.reason ?? "Este servidor não roda os scripts do catálogo."} Rode no repositório e publique o servidor de novo (o relatório vai embutido no binário):</p>
-        <ul class="plain cmds">
-          {#each status.build.jobs as j (j.id)}<li><code class="tag">{j.command}</code> <span class="fine">{j.label}</span></li>{/each}
-        </ul>
-        <p class="fine">Para rodar daqui, defina <code class="tag">CATALOG_BUILD_ROOT</code> com a pasta do repositório num servidor com Node.js.</p>
+        <p class="notice notice-warn">{runner?.reason || "Executor indisponível neste servidor."}</p>
       {/if}
-      {#if runner?.log?.length}
-        <div class="log-h"><Terminal size={14} /> <span class="fine">Saída{runner.job ? ` de ${runner.job}` : ""}{runner.finishedAt ? ` · terminou ${when(runner.finishedAt)}` : ""}</span></div>
-        <pre class="log" aria-live="polite">{runner.log.join("\n")}</pre>
+      {#if currentJob?.log?.length}
+        <div class="log-h"><Terminal size={14} /> <span class="fine">Registro{currentJob.finishedAt ? ` · terminou ${when(currentJob.finishedAt)}` : ""}</span></div>
+        <pre class="log" aria-live="polite">{currentJob.log.join("\n")}</pre>
       {/if}
       {#if status.build.reportPath}<p class="fine">Relatório lido de <code class="tag">{status.build.reportPath}</code> (ou do embutido, o que for mais novo).</p>{/if}
     </AdminSection>
 
+    {:else}
     <!-- ------------------------------------------------------------ history + source problems -->
     <AdminSection title="Histórico do robô do servidor" summary="Últimas execuções e releases com erro">
       {#snippet badges()}
@@ -608,11 +614,11 @@
           {/each}
         </ul>
       {/if}
-    </AdminSection>
+    </AdminSection>{/if}
   {/if}
 
   <!-- ------------------------------------------------------------ games list -->
-  {#if !status || status.enabled}
+  {#if robot === "robos" && (!status || status.enabled)}
     <AdminSection title="Jogos e imagens" summary="O que falta, o que é reserva e o que cada fonte respondeu" bind:open={listOpen}>
       {#snippet badges()}
         {#if items}<span class="badge" class:badge-warn={(items.counts.missing ?? 0) > 0}>{num(items.counts.missing)} sem imagem</span>{/if}
@@ -985,7 +991,6 @@
     color: var(--ink-2);
     min-width: 0;
   }
-  select,
   .search input {
     height: 38px;
     padding: 0 10px;
@@ -1005,16 +1010,6 @@
     font-size: var(--fs-sm);
     color: var(--ink-2);
     align-self: end;
-  }
-  .cmds {
-    display: grid;
-    gap: var(--s-2);
-  }
-  .cmds li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-2);
-    align-items: baseline;
   }
   .log-h {
     display: flex;

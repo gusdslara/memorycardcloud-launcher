@@ -51,3 +51,6 @@ src-tauri/cachestr
 src-tauri/onlinethumbnailcache
 src-tauri/Mods
 src-tauri/content
+
+# Rebuilt by the server and retained on the data volume.
+scripts/catalog/cache

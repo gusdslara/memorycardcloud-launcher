@@ -69,7 +69,7 @@ function normalize(live: LiveInfo): LiveInfo {
   }
   return {
     platforms,
-    images: { logo: absoluteApiUrl(live.images?.logo), cover: absoluteApiUrl(live.images?.cover) },
+    images: { gameplay: absoluteApiUrl(live.images?.gameplay), logo: absoluteApiUrl(live.images?.logo), cover: absoluteApiUrl(live.images?.cover) },
   };
 }
 

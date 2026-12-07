@@ -186,6 +186,7 @@ func main() {
 	adminGroup.Delete("/app-releases/:id", handlers.AdminDeleteAppRelease)
 
 	// Community port submissions ("Enviar para aprovação" in the app)
+	adminGroup.Post("/ports/inspect", handlers.AdminInspectPort)
 	adminGroup.Post("/ports/manual", handlers.AdminApprovePortSubmission)
 	adminGroup.Get("/ports/submissions", handlers.AdminListPortSubmissions)
 	adminGroup.Post("/ports/submissions/:id/approve", handlers.AdminApprovePortSubmission)
@@ -255,6 +256,7 @@ func main() {
 	app.Get("/api/public/reviews", handlers.PublicReviews)
 
 	// Community ports: users submit from the app, the superadmin approves, approved ones are public
+	app.Get("/api/ports/files/:name", handlers.DownloadManualPort)
 	app.Get("/api/ports/community", handlers.GetCommunityPorts)
 	app.Post("/api/ports/submissions", handlers.AuthMiddleware(), handlers.CreatePortSubmission)
 	app.Get("/api/ports/submissions/mine", handlers.AuthMiddleware(), handlers.MyPortSubmissions)

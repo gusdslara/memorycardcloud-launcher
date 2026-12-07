@@ -474,6 +474,7 @@ await pool(list, CONCURRENCY, async (g) => {
   const rl = g.rl ?? [...g.repos].map((r) => rlByRepo.get(r)).find(Boolean);
   if (rl?.logo) await probe(rl.logo);
 });
+const { GENERATED_ART: previousArt } = await imp("src/lib/data/artSources.generated.ts");
 const entries = [];
 for (const g of list.sort((a, b) => a.title.localeCompare(b.title, "en"))) {
   const covers = [...g.verified]
@@ -486,6 +487,10 @@ for (const g of list.sort((a, b) => a.title.localeCompare(b.title, "en"))) {
     const r = await probe(rl.logo);
     if (r.ok) logo = r.url ?? rl.logo;
   }
+  const previous = previousArt[g.title];
+  if (!covers.length && previous?.covers) covers.push(...previous.covers);
+  logo ??= previous?.logo;
+  g.steamAppId ??= previous?.steamAppId;
   if (!covers.length && !logo && !g.steamAppId) continue;
   entries.push([g.title, { covers, ...(logo ? { logo } : {}), ...(g.steamAppId && !COVER_SOURCES[g.title]?.steamAppId ? { steamAppId: g.steamAppId } : {}) }]);
 }

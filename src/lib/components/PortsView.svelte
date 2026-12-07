@@ -524,7 +524,7 @@
         {@const missingRom = needsRom(active, inst)}
         {@const plan = planFor(active, currentPlatform)}
         {@const update = updates[active.id]}
-        {@const cover = coverArt(project.projectName, options.map((p) => $liveCatalog[p.id]?.images.cover).find(Boolean))}
+        {@const cover = coverArt(project.projectName, options.map((p) => $liveCatalog[p.id]?.images.cover || p.coverUrl).find(Boolean))}
         {@const actionIcon = isInstalled ? (update ? CircleArrowUp : missingRom ? HardDrive : Play) : plan.mode === "store" || plan.mode === "browser" ? ExternalLink : Download}
         {@const actionText = isInstalled ? (update ? `Atualizar para ${update}` : missingRom ? "Adicionar arquivo do jogo" : "Jogar") : plan.mode === "unavailable" ? "Ver detalhes" : actionLabel(plan)}
         {@const onAction = () => (isInstalled && !update && !missingRom ? launch(active) : open(active, options))}

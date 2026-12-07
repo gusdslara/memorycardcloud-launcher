@@ -356,3 +356,38 @@ func TestNormalizeGithubRepo(t *testing.T) {
 		}
 	}
 }
+
+func TestManualPortUploadPublishesAndServesBothPlatforms(t *testing.T) {
+	t.Setenv("DATA_DIR", t.TempDir())
+	t.Setenv("PUBLIC_BASE_URL", "https://example.org")
+	app, _, _, admin := setupPortSubTest(t)
+	group := app.Group("/api/admin", AuthMiddleware(), AdminMiddleware)
+	group.Post("/ports/manual", AdminApprovePortSubmission)
+	group.Post("/uploads", AdminStartUpload)
+	group.Put("/uploads/:id", AdminUploadChunk)
+	app.Get("/api/ports/files/:name", DownloadManualPort)
+	token := createRomTestToken(admin.ID)
+	apk := zipBytes(t, map[string]string{"AndroidManifest.xml": "manifest"})
+	id := uploadInChunks(t, app, token, "game.apk", apk)
+	exe := []byte("MZ-test-windows-build")
+	win := uploadInChunks(t, app, token, "game.exe", exe)
+	payload := validPortSub()
+	delete(payload, "downloadUrls")
+	delete(payload, "supportedOs")
+	delete(payload, "release")
+	res := doJSON(t, app, "POST", "/api/admin/ports/manual", token, map[string]any{"payload": payload, "uploads": map[string]string{"android": id, "windows": win}})
+	if res.Status != 200 {
+		t.Fatalf("publish: %d %s", res.Status, res.Body)
+	}
+	if !strings.Contains(string(res.Body), "https://example.org/api/ports/files/"+id+".apk") {
+		t.Fatalf("missing persistent URL: %s", res.Body)
+	}
+	download := doJSON(t, app, "GET", "/api/ports/files/"+id+".apk", "", nil)
+	if download.Status != 200 || string(download.Body) != string(apk) {
+		t.Fatal("stored APK bytes differ")
+	}
+	download = doJSON(t, app, "GET", "/api/ports/files/"+win+".exe", "", nil)
+	if download.Status != 200 || string(download.Body) != string(exe) {
+		t.Fatal("stored Windows bytes differ")
+	}
+}

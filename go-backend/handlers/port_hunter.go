@@ -1326,6 +1326,8 @@ func huntSendCandidate(cand *models.PortCandidate, o huntSendOpts, admin *models
 	} else if sub.Status == models.PortSubmissionRejected {
 		sub.Status = models.PortSubmissionPending
 	}
+	p.CoverURL, p.GameplayURL = fetchGameArt(context.Background(), p.ProjectName, p.Name)
+	p.CoverURL, p.GameplayURL = repoArt(context.Background(), p.GithubRepo, p.CoverURL, p.GameplayURL)
 	if err := portSubApply(&sub, &p); err != nil {
 		return nil, &huntSendError{status: fiber.StatusInternalServerError, msg: "Erro ao montar o port"}
 	}

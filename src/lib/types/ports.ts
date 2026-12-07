@@ -118,6 +118,7 @@ export interface PortItem {
     howToObtain: string;
   }>;
   coverUrl?: string;
+  gameplayUrl?: string;
   /** Image overrides; when absent the server scrapes them (see go-backend/internal/catalog). */
   images?: { logo?: string; cover?: string };
   /** English Wikipedia article used to scrape cover/logo when the name is ambiguous. */

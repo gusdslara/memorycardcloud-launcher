@@ -9,6 +9,7 @@
   import { api } from "../session";
   import AdminSection from "./AdminSection.svelte";
 
+  let { hunter = false }: {hunter?: boolean} = $props();
   interface Settings {
     enabled: boolean;
     intervalHours: number;
@@ -74,7 +75,7 @@
 
   onMount(() => {
     loadSettings();
-    loadList();
+    if (!hunter) loadList();
   });
 
   async function loadSettings() {
@@ -176,12 +177,12 @@
 
 <div class="stack">
   <AdminSection
-    title="Robô caçador: agenda e publicação automática"
-    summary={settings ? `${settings.enabled ? `A cada ${settings.intervalHours} h` : "Desligado"} · ${settings.autoPublish ? `publica sozinho (★ ${settings.autoMinStars}+)` : "publicação manual"}` : "Carregando…"}
+    title={hunter ? "Agenda e publicação automática" : "Notificações do app"}
+    summary={hunter && settings ? `${settings.enabled ? `A cada ${settings.intervalHours} h` : "Desligado"} · ${settings.autoPublish ? `publica sozinho (★ ${settings.autoMinStars}+)` : "publicação manual"}` : hunter ? "Carregando…" : "Visibilidade das novidades para os jogadores"}
     open
   >
     {#snippet badges()}
-      {#if settings}
+      {#if hunter && settings}
         <span class="badge {settings.enabled ? 'badge-success' : ''}">{settings.enabled ? "Agenda ligada" : "Agenda desligada"}</span>
         {#if settings.autoPublish}<span class="badge badge-warn">Publica sozinho</span>{/if}
       {/if}
@@ -190,7 +191,7 @@
     {#if settingsError}<p class="notice notice-warn" role="alert">{settingsError}</p>{/if}
     {#if settings}
       <form class="form" onsubmit={(e) => { e.preventDefault(); saveSettings(); }}>
-        <div class="grid">
+        {#if hunter}<div class="grid">
           <label class="check"><input type="checkbox" bind:checked={settings.enabled} /> Buscas prontas rodam sozinhas</label>
           <label class="field">
             <span>Intervalo (horas)</span>
@@ -223,14 +224,14 @@
           </div>
         </fieldset>
 
-        <fieldset class="box">
+        {:else}<fieldset class="box">
           <legend>Novidades no app</legend>
           <label class="check"><input type="checkbox" bind:checked={settings.newsEnabled} /> Novos ports aparecem e notificam na hora</label>
           <p class="muted small">Desligado, eles entram escondidos na lista abaixo e só saem quando você mostrar.</p>
           <label class="check"><input type="checkbox" bind:checked={settings.newsFromCatalog} /> Anunciar também os ports que um deploy adicionou ao catálogo oficial</label>
         </fieldset>
 
-        <div class="actions">
+        {/if}<div class="actions">
           <button type="submit" class="btn btn-primary btn-sm" disabled={!dirty || saving}>{saving ? "Salvando…" : "Salvar"}</button>
           {#if dirty}<button type="button" class="btn btn-quiet btn-sm" onclick={() => (settings = JSON.parse(saved))}>Desfazer</button>{/if}
           {#if settings.updatedAt && !dirty}<span class="muted small">Salvo em {day(settings.updatedAt)}</span>{/if}
@@ -239,7 +240,7 @@
     {/if}
   </AdminSection>
 
-  <section class="stack-sm" aria-labelledby="news-title">
+  {#if !hunter}<section class="stack-sm" aria-labelledby="news-title">
     <div class="toolbar">
       <div>
         <h2 id="news-title" class="h3">Novidades</h2>
@@ -309,7 +310,7 @@
         </div>
       {/if}
     {/if}
-  </section>
+  </section>{/if}
 </div>
 
 <style>

@@ -43,12 +43,19 @@ COPY --from=site /src/go-backend/internal/catalog/catalog.json ./internal/catalo
 RUN go mod tidy && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-w -s" -o /out/memorycard-api .
 
 # ---------------------------------------------------------------- 3. imagem final
-FROM alpine:3.20
-RUN apk add --no-cache ca-certificates tzdata wget
+FROM node:22-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tzdata wget && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=api /out/memorycard-api ./memorycard-api
 COPY --from=site /src/landing/build ./landing
-RUN mkdir -p /app/uploads /data
+COPY --from=site /src/scripts /opt/bots/scripts
+COPY --from=site /src/src/lib /opt/bots/src/lib
+COPY --from=site /src/node_modules/yaml /opt/bots/node_modules/yaml
+COPY --from=site /src/package.json /opt/bots/package.json
+COPY deploy/start-server.sh /app/start-server.sh
+RUN mkdir -p /app/uploads /data /opt/bots/docs /opt/bots/tests/fixtures /opt/bots/go-backend/internal/catalog && chmod +x /app/start-server.sh \
+    && cd /opt/bots && find scripts src -type f ! -path 'scripts/catalog/cache/*' -print0 | sort -z | xargs -0 sha256sum | sha256sum > /opt/bots/.version
+ENV CATALOG_BUILD_ROOT=/data/robots
 ENV PORT=8000 \
     LANDING_DIR=/app/landing \
     DATA_DIR=/data \
@@ -56,4 +63,4 @@ ENV PORT=8000 \
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8000/api/health >/dev/null || exit 1
-CMD ["./memorycard-api"]
+CMD ["/app/start-server.sh"]

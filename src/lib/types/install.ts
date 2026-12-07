@@ -94,7 +94,7 @@ export interface LivePlatform {
 
 export interface LiveInfo {
   platforms: Partial<Record<import("./ports").SupportedPlatform, LivePlatform>>;
-  images: { logo?: string; cover?: string };
+  images: { logo?: string; cover?: string; gameplay?: string };
 }
 
 export type InstallStage =

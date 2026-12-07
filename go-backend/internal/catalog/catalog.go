@@ -91,6 +91,7 @@ type Images struct {
 // Item is the subset of a catalog entry the server needs. The full original
 // JSON is kept in Raw and passed through untouched to API clients.
 type Item struct {
+	GameplayURL  string            `json:"gameplayUrl,omitempty"`
 	Kind         string            `json:"kind"` // port | emulator
 	ID           string            `json:"id"`
 	Name         string            `json:"name"`
@@ -255,6 +256,11 @@ func (c *Catalog) PortsByExternalID(service string) map[string][]string {
 }
 
 type catalogFile struct {
+	Games map[string]struct {
+		Shots []struct {
+			URL string `json:"url"`
+		} `json:"shots"`
+	} `json:"games"`
 	SchemaVersion int               `json:"schemaVersion"`
 	Ports         []json.RawMessage `json:"ports"`
 	Emulators     []json.RawMessage `json:"emulators"`
@@ -280,6 +286,9 @@ func Parse(b []byte) (*Catalog, error) {
 			}
 			if _, dup := c.byID[it.ID]; dup {
 				return nil, fmt.Errorf("id duplicado no catálogo: %s", it.ID)
+			}
+			if shots := f.Games[it.ProjectName].Shots; len(shots) > 0 && it.GameplayURL == "" {
+				it.GameplayURL = shots[0].URL
 			}
 			it.Raw = append(json.RawMessage(nil), raw...)
 			c.Items = append(c.Items, it)

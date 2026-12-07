@@ -73,12 +73,12 @@
     border-radius: var(--r-lg);
     background: var(--panel);
     color: var(--ink);
-    width: min(520px, calc(100vw - 32px));
+    width: min(620px, calc(100vw - 32px));
     max-height: calc(100dvh - 32px);
     box-shadow: 0 24px 64px rgb(0 0 0 / 0.5);
   }
   .modal.md {
-    width: min(800px, calc(100vw - 32px));
+    width: min(960px, calc(100vw - 32px));
   }
   .modal.danger {
     border-color: rgb(229 84 106 / 0.5);
@@ -92,8 +92,8 @@
     max-height: calc(100dvh - 36px);
     display: flex;
     flex-direction: column;
-    gap: var(--s-4);
-    padding: var(--s-6);
+    gap: 1.25rem;
+    padding: clamp(1rem, 3vw, 2rem);
   }
   header {
     display: flex;
@@ -136,7 +136,9 @@
     color: var(--ink-2);
     line-height: 1.55;
   }
+  .content :global(input:not([type="checkbox"]):not([type="radio"])), .content :global(select), .content :global(textarea) { min-height:44px; font-size:16px; min-width:0; max-width:100%; }
   footer {
+    border-top:1px solid var(--rule);padding-top:1rem;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;

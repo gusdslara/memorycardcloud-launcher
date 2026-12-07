@@ -33,6 +33,7 @@ func mountCatalog(app *fiber.App, admin fiber.Router) {
 		return
 	}
 	cfg := catalog.ConfigFromEnv()
+	cfg.OnCatalogPublished = handlers.SetReviewCatalog
 	cfg.ApprovedPorts = func() ([]string, error) {
 		var rows []string
 		err := database.DB.Model(&models.PortSubmission{}).Where("status = ?", models.PortSubmissionApproved).Order("id").Pluck("payload", &rows).Error
@@ -44,6 +45,7 @@ func mountCatalog(app *fiber.App, admin fiber.Router) {
 		disabled("O catálogo não carregou: " + err.Error())
 		return
 	}
+	handlers.SetReviewCatalog(svc.Catalog())
 	// Admin: scraping bots (status, per-item attempts, re-scrape, run now, build-time report).
 	admin.All("/scrape*", adaptor.HTTPHandler(svc.AdminHandler()))
 	if !strings.EqualFold(os.Getenv("CATALOG_SCRAPER"), "false") {

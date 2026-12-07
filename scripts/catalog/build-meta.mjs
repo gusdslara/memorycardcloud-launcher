@@ -30,6 +30,7 @@
  */
 import { writeFileSync } from "node:fs";
 import path from "node:path";
+import { writeReportSection } from "./report.mjs";
 import {
   root, imp, gameKey, readJson, writeJson, lc, sleep, pool, cachePath, createRuntime,
   keysOf, yearOf, searchTitles, isGameDesc, lrUrl, LR_SYSTEMS, loadLibretroIndexes, libretroFiles, loadCatalog, osgcImages,
@@ -598,10 +599,11 @@ await pool(list, 6, async (g) => {
 saveCaches();
 
 // ---------------------------------------------------------------- saída
+const { GAME_META: previousMetadata } = await imp("src/lib/data/gameMeta.generated.ts");
 const entries = [];
 const identity = {};
 for (const g of list) {
-  const m = metaFor(g);
+  const m = { ...previousMetadata[g.title], ...metaFor(g) };
   const shots = shotsByTitle.get(g.title) ?? [];
   if (shots.length) m.shots = shots;
   if (Object.keys(m).length) entries.push([g.title, m]);
@@ -650,4 +652,11 @@ console.log(`${stats.requests} requisições, ${((Date.now() - STARTED) / 1000).
 writeJson(cachePath("meta-missing"), {
   noMeta: defaults.filter((t) => !has(t, (m) => m.developers || m.released)),
   noShots: defaults.filter((t) => !has(t, (m) => m.shots?.length)),
+});
+
+writeReportSection("media", {
+  games: list.length, withMetadata: entries.length,
+  withShots: entries.filter(([, m]) => m.shots?.length).length,
+  shots: Object.values(bySource).reduce((sum, n) => sum + n, 0),
+  requests: stats.requests, offline: OFFLINE,
 });

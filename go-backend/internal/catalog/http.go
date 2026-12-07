@@ -123,7 +123,7 @@ type statusResponse struct {
 func (s *Service) Status() statusResponse {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := statusResponse{Running: s.running.Load(), LastRun: s.lastRun, Items: len(s.cat.Items), Problems: map[string]string{}, Next: map[string]time.Time{}}
+	st := statusResponse{Running: s.running.Load(), LastRun: s.lastRun, Items: len(s.Catalog().Items), Problems: map[string]string{}, Next: map[string]time.Time{}}
 	st.Sources = len(s.state.Sources)
 	for k, src := range s.state.Sources {
 		if src.LastError != "" {

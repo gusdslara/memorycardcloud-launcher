@@ -13,8 +13,8 @@ type NewsItem struct {
 func (s *Service) NewsItems() []NewsItem {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]NewsItem, 0, len(s.cat.Items))
-	for _, it := range s.cat.Items {
+	out := make([]NewsItem, 0, len(s.Catalog().Items))
+	for _, it := range s.Catalog().Items {
 		if it.Kind != "port" || it.AlternativeOf != "" {
 			continue
 		}

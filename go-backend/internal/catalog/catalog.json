@@ -152674,6 +152674,7 @@
         "android"
       ],
       "description": "Recompilação de Call of Duty: Advanced Warfare do Xbox 360 para Android ARM64.",
+      "gameplayUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/209650/ss_9c2a0040aec3508c40134442597987eaa01cc7c4.1920x1080.jpg",
       "release": {
         "provider": "github",
         "repo": "yassinsolim/aw-recomp",
@@ -152692,6 +152693,17 @@
         "handledInApp": true,
         "fileDescription": "Imagem dos discos originais de Xbox 360",
         "instructions": "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360."
+      },
+      "art": {
+        "cover": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/209650/header.jpg",
+        "coverFit": "contain",
+        "covers": [
+          {
+            "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/209650/header.jpg",
+            "fit": "contain"
+          }
+        ],
+        "steamAppId": 209650
       }
     },
     {
@@ -152708,6 +152720,7 @@
         "android"
       ],
       "description": "Recompilação de Call of Duty: Ghosts do Xbox 360 para Android ARM64.",
+      "gameplayUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/209160/ss_40eccd8d9da36152496ed7cb625f1b3cde3848ac.1920x1080.jpg",
       "release": {
         "provider": "github",
         "repo": "yassinsolim/ghosts-recomp",
@@ -152726,6 +152739,17 @@
         "handledInApp": true,
         "fileDescription": "Imagem dos discos originais de Xbox 360",
         "instructions": "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360."
+      },
+      "art": {
+        "cover": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/209160/header.jpg",
+        "coverFit": "contain",
+        "covers": [
+          {
+            "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/209160/header.jpg",
+            "fit": "contain"
+          }
+        ],
+        "steamAppId": 209160
       }
     },
     {
@@ -161070,6 +161094,7 @@
         "android"
       ],
       "description": "Recompilação de Call of Duty: Black Ops III do Xbox 360 para Android ARM64.",
+      "gameplayUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/311210/ss_ca7376d838d5714f916936f0070824c27c4c5641.1920x1080.jpg",
       "release": {
         "provider": "github",
         "repo": "yassinsolim/bo3-recomp",
@@ -161088,6 +161113,17 @@
         "handledInApp": true,
         "fileDescription": "Imagem dos discos originais de Xbox 360",
         "instructions": "Abra o APK e siga as instruções do projeto para importar seus discos de Xbox 360."
+      },
+      "art": {
+        "cover": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/311210/header.jpg",
+        "coverFit": "contain",
+        "covers": [
+          {
+            "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/311210/header.jpg",
+            "fit": "contain"
+          }
+        ],
+        "steamAppId": 311210
       }
     },
     {

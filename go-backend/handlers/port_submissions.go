@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"go-backend/internal/uploads"
 	"net/url"
+	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -94,6 +96,7 @@ type PortSubmissionPayload struct {
 	CompatibilityNote string            `json:"compatibilityNote,omitempty"`
 	LaunchArgs        []string          `json:"launchArgs,omitempty"`
 	RomRequirements   portSubROM        `json:"romRequirements"`
+	GameplayURL       string            `json:"gameplayUrl,omitempty"`
 	CoverURL          string            `json:"coverUrl,omitempty"`
 	Tags              []string          `json:"tags,omitempty"`
 	Unofficial        bool              `json:"unofficial,omitempty"`
@@ -142,7 +145,7 @@ func normalizeGithubRepo(s string) (string, bool) {
 	if len(parts) > 2 { // github.com/owner/repo/releases/... → owner/repo
 		s = parts[0] + "/" + parts[1]
 	}
-	return s, portSubRepoRE.MatchString(s)
+	return s, portSubRepoRE.MatchString(s) && parts[1] != "." && parts[1] != ".."
 }
 
 func portSubURL(s string) bool {
@@ -259,7 +262,7 @@ func (p *PortSubmissionPayload) normalize() error {
 	}
 	p.GithubRepo = repo
 
-	for field, v := range map[string]string{"websiteUrl": p.WebsiteURL, "downloadPage": p.DownloadPage, "coverUrl": p.CoverURL} {
+	for field, v := range map[string]string{"websiteUrl": p.WebsiteURL, "downloadPage": p.DownloadPage, "coverUrl": p.CoverURL, "gameplayUrl": p.GameplayURL} {
 		if v != "" && !portSubURL(v) {
 			return portSubErr(field, "Link inválido (use http:// ou https://)")
 		}
@@ -721,7 +724,8 @@ func AdminApprovePortSubmission(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusRequestEntityTooLarge).JSON(fiber.Map{"message": "Envio grande demais (máximo 32 KB)"})
 	}
 	var body struct {
-		Payload json.RawMessage `json:"payload"`
+		Uploads map[string]string `json:"uploads"`
+		Payload json.RawMessage   `json:"payload"`
 	}
 	if len(c.Body()) > 0 {
 		if err := json.Unmarshal(c.Body(), &body); err != nil {
@@ -735,6 +739,27 @@ func AdminApprovePortSubmission(c *fiber.Ctx) error {
 	var p PortSubmissionPayload
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"message": "Payload inválido"})
+	}
+	staged := []string{}
+	defer func() {
+		for _, path := range staged {
+			os.Remove(path)
+		}
+	}()
+	if len(body.Uploads) > 0 && s.ID != 0 {
+		return portSubBadField(c, portSubErr("uploads", "Envio local disponível no cadastro manual"))
+	}
+	if p.DownloadURLs == nil {
+		p.DownloadURLs = map[string]string{}
+	}
+	for platform, id := range body.Uploads {
+		link, path, err := stagePortFile(c, platform, id)
+		if err != nil {
+			return portSubBadField(c, portSubErr("uploads", err.Error()))
+		}
+		staged = append(staged, path)
+		p.DownloadURLs[platform] = link
+		p.SupportedOS = append(p.SupportedOS, platform)
 	}
 	if err := p.normalize(); err != nil {
 		return portSubBadField(c, err)
@@ -751,6 +776,9 @@ func AdminApprovePortSubmission(c *fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(c.UserContext(), 45*time.Second)
 		defer cancel()
 		for _, platform := range p.SupportedOS {
+			if _, ok := body.Uploads[platform]; ok {
+				continue
+			}
 			if err := catalog.CheckPortDownload(ctx, platform, p.DownloadURLs[platform]); err != nil {
 				return portSubBadField(c, portSubErr("downloadUrl", err.Error()))
 			}
@@ -764,6 +792,10 @@ func AdminApprovePortSubmission(c *fiber.Ctx) error {
 	portSubMarkReviewed(c, s)
 	if err := database.DB.Save(s).Error; err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Erro ao aprovar"})
+	}
+	staged = nil
+	for _, id := range body.Uploads {
+		uploads.Default().Done(id)
 	}
 	invalidateCommunityPorts()
 	src := models.NewsSourceSubmission

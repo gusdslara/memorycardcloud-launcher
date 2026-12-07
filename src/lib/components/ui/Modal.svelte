@@ -46,9 +46,9 @@
     maxWidth === "sm"
       ? "sm:max-w-md"
       : maxWidth === "md"
-        ? "sm:max-w-lg"
+        ? "sm:max-w-xl"
         : maxWidth === "lg"
-          ? "sm:max-w-2xl"
+          ? "sm:max-w-3xl"
           : maxWidth === "xl"
             ? "sm:max-w-3xl"
             : "sm:max-w-5xl";
@@ -72,7 +72,7 @@
     ></div>
 
     <div
-      class="relative z-10 w-full {maxWidthClass} max-h-[92dvh] sm:max-h-[88dvh] flex flex-col bg-panel border-t sm:border border-rule-strong rounded-t-lg sm:rounded-lg shadow-2xl overflow-hidden"
+      class="relative z-10 w-full {maxWidthClass} max-h-[92dvh] sm:max-h-[92dvh] flex flex-col bg-panel border-t sm:border border-rule-strong rounded-t-lg sm:rounded-lg shadow-2xl overflow-hidden"
       style="padding-bottom: env(safe-area-inset-bottom, 0px);"
     >
       <!-- Mobile drag handle indicator -->
@@ -81,7 +81,7 @@
       </div>
 
       {#if title || $$slots.header || !hideClose}
-        <header class="flex items-start justify-between gap-3 px-5 py-4 border-b border-rule bg-panel shrink-0">
+        <header class="flex items-start justify-between gap-3 px-5 sm:px-7 py-4 border-b border-rule bg-panel shrink-0">
           <div class="min-w-0 flex-1">
             {#if $$slots.header}
               <slot name="header" />

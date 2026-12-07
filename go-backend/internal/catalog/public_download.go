@@ -118,7 +118,7 @@ func CheckPortDownload(ctx context.Context, platform, raw string) error {
 			if n > limit {
 				return errors.New("APK maior que o limite de download configurado")
 			}
-			return verifyAPK(tmp.Name())
+			return VerifyAPK(tmp.Name())
 		}
 		files, err := assetkind.ListZip(ctx, communityHTTP, raw, "MemoryCardCloud", 0)
 		if err != nil {

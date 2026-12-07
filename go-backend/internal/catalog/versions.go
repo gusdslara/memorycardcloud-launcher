@@ -102,7 +102,7 @@ var ErrNoVersions = errors.New("sem histórico de versões para este item")
 
 // Versions lists the releases of an item, newest first.
 func (s *Service) Versions(ctx context.Context, id string) (*VersionsResponse, error) {
-	it := s.cat.Get(id)
+	it := s.Catalog().Get(id)
 	if it == nil {
 		return nil, ErrNotFound
 	}

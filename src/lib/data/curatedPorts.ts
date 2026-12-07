@@ -20,6 +20,12 @@ const gh = (
   extra: Partial<ReleaseSource> = {},
 ): ReleaseSource => ({ provider: "github", repo, assets, ...extra });
 
+const codGameplay: Record<string, string> = {
+  aw: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/209650/ss_9c2a0040aec3508c40134442597987eaa01cc7c4.1920x1080.jpg",
+  ghosts: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/209160/ss_40eccd8d9da36152496ed7cb625f1b3cde3848ac.1920x1080.jpg",
+  bo3: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/311210/ss_ca7376d838d5714f916936f0070824c27c4c5641.1920x1080.jpg",
+};
+
 const codAndroid: PortItem[] = Object.entries({
   aw: "Advanced Warfare",
   ghosts: "Ghosts",
@@ -38,6 +44,7 @@ const codAndroid: PortItem[] = Object.entries({
     console: "Xbox 360", portType: "recomp", githubRepo: repo,
     websiteUrl: `https://github.com/${repo}`, supportedOs: ["android"],
     description: `Recompilação de ${game} do Xbox 360 para Android ARM64.`,
+    ...(codGameplay[slug] ? { gameplayUrl: codGameplay[slug] } : {}),
     release: gh(repo, { android: `^${slug}-recomp-v.*\\.apk$` }),
     downloadUrls: {}, executableNames: {}, unofficial: true,
     romRequirements: {

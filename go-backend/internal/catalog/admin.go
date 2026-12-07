@@ -48,6 +48,16 @@ func (s *Service) AdminHandler() http.Handler {
 			writeJSON(w, http.StatusAccepted, map[string]any{"queued": true, "kinds": kinds})
 		}
 	})
+	mux.HandleFunc("POST /api/admin/scrape/stop", func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.stopRefresh == nil {
+			writeMsg(w, 409, "Não há execução em andamento")
+			return
+		}
+		s.stopRefresh()
+		writeJSON(w, 202, map[string]bool{"stopping": true})
+	})
 	mux.HandleFunc("POST /api/admin/scrape/run", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if !s.StartRefresh(q.Get("force") == "1", q.Get("retry") == "1") {
@@ -80,6 +90,16 @@ func (s *Service) AdminHandler() http.Handler {
 		default:
 			writeJSON(w, http.StatusAccepted, map[string]any{"started": true})
 		}
+	})
+	mux.HandleFunc("POST /api/admin/scrape/build/stop", func(w http.ResponseWriter, r *http.Request) {
+		s.build.mu.Lock()
+		defer s.build.mu.Unlock()
+		if !s.build.running || s.build.job != r.URL.Query().Get("job") {
+			writeMsg(w, 409, "Este robô está parado")
+			return
+		}
+		s.build.cancel()
+		writeJSON(w, 202, map[string]bool{"stopping": true})
 	})
 	return mux
 }
@@ -259,11 +279,12 @@ type ScraperStatus struct {
 }
 
 type BuildStatus struct {
-	Report       map[string]any  `json:"report"`
-	ReportSource string          `json:"reportSource,omitempty"` // runtime | embedded
-	ReportPath   string          `json:"reportPath,omitempty"`
-	Runner       buildRunnerView `json:"runner"`
-	Jobs         []buildJobView  `json:"jobs"`
+	Report       map[string]any             `json:"report"`
+	ReportSource string                     `json:"reportSource,omitempty"` // runtime | embedded
+	ReportPath   string                     `json:"reportPath,omitempty"`
+	History      map[string]buildRunnerView `json:"history,omitempty"`
+	Runner       buildRunnerView            `json:"runner"`
+	Jobs         []buildJobView             `json:"jobs"`
 }
 
 type AdminStatusResponse struct {
@@ -299,7 +320,7 @@ func (s *Service) AdminStatus() AdminStatusResponse {
 	if sc.Loop {
 		sc.NextRunAt = tp(s.nextRunAt)
 	}
-	sc.Sources.Total = len(s.cat.Sources())
+	sc.Sources.Total = len(s.Catalog().Sources())
 	sc.Sources.Problems = []SourceProblem{}
 	for k, src := range s.state.Sources {
 		if src.LastError == "" {
@@ -319,7 +340,7 @@ func (s *Service) AdminStatus() AdminStatusResponse {
 		}
 	}
 	sc.Coverage = map[string]*Coverage{}
-	for _, it := range s.cat.Items {
+	for _, it := range s.Catalog().Items {
 		for _, kind := range imageKinds(it) {
 			k := it.Kind + ":" + kind
 			if sc.Coverage[k] == nil {
@@ -349,7 +370,7 @@ func (s *Service) AdminStatus() AdminStatusResponse {
 
 	raw, src := s.build.report()
 	out.Build = BuildStatus{Report: summarizeReport(raw), ReportSource: src, ReportPath: s.build.reportPath,
-		Runner: s.build.view(false), Jobs: jobViews()}
+		Runner: s.build.view(false), History: s.build.history(), Jobs: jobViews()}
 	return out
 }
 
@@ -445,7 +466,7 @@ func (s *Service) AdminItems(typ, filter, query, image string, page, size int) A
 	var rows []row
 	counts := map[string]int{"all": 0, "missing": 0, "fallback": 0, "errors": 0, "pending": 0, "ok": 0}
 	s.mu.Lock()
-	for _, it := range s.cat.Items {
+	for _, it := range s.Catalog().Items {
 		if typ != "all" && it.Kind != typ {
 			continue
 		}
@@ -522,7 +543,7 @@ type AdminItemDetail struct {
 
 // AdminItem returns one item with its full attempt logs and the candidate plan (no requests made).
 func (s *Service) AdminItem(id string) (AdminItemDetail, bool) {
-	it := s.cat.Get(id)
+	it := s.Catalog().Get(id)
 	if it == nil {
 		return AdminItemDetail{}, false
 	}

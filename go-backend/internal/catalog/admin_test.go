@@ -303,3 +303,41 @@ func TestBuildRunnerRunsNodeScripts(t *testing.T) {
 		t.Fatalf("log: %q", v.Log)
 	}
 }
+
+func TestPublishedCatalogSurvivesRestart(t *testing.T) {
+	dir := t.TempDir()
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "scripts", "catalog"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "scripts", "catalog", "build-art.mjs"), []byte(""), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{DataDir: dir, BuildRoot: root, NodeBin: os.Args[0]}
+	s, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := []byte(`{"schemaVersion":1,"ports":[{"id":"new","kind":"port","projectName":"New Game"}],"games":{"New Game":{"shots":[{"url":"https://example.org/shot.jpg"}]}}}`)
+	if err := os.WriteFile(s.build.exportPath, raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.build.publish(s.build.exportPath); err != nil {
+		t.Fatal(err)
+	}
+	again, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, service := range []*Service{s, again} {
+		item := service.Catalog().Get("new")
+		if item == nil || item.GameplayURL != "https://example.org/shot.jpg" {
+			t.Fatal("published game or screenshot missing")
+		}
+		response := httptest.NewRecorder()
+		service.Handler().ServeHTTP(response, httptest.NewRequest("GET", "/api/catalog", nil))
+		if !strings.Contains(response.Body.String(), item.GameplayURL) {
+			t.Fatal("public catalog missing gameplay URL")
+		}
+	}
+}

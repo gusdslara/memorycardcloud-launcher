@@ -44,9 +44,10 @@ type Config struct {
 	AdminToken       string
 	// Build-time bots (scripts/catalog, Node): BuildRoot = repository root where the admin may run them
 	// (empty = disabled, e.g. the production image has no node); BuildReportPath = runtime report.
-	BuildRoot       string
-	NodeBin         string
-	BuildReportPath string
+	OnCatalogPublished func(*Catalog)
+	BuildRoot          string
+	NodeBin            string
+	BuildReportPath    string
 
 	// Overridable for tests.
 	GitHubAPI          string
@@ -83,6 +84,9 @@ func ConfigFromEnv() Config {
 	if dataDir == "" {
 		dataDir = "./data"
 	}
+	if absolute, err := filepath.Abs(dataDir); err == nil {
+		dataDir = absolute
+	}
 	maxMB, _ := strconv.ParseInt(os.Getenv("CATALOG_MIRROR_MAX_MB"), 10, 64)
 	if maxMB <= 0 {
 		maxMB = 1024
@@ -96,6 +100,15 @@ func ConfigFromEnv() Config {
 	for _, p := range strings.Split(envOr("CATALOG_MIRROR_PLATFORMS", strings.Join(Platforms, ",")), ",") {
 		if p = strings.TrimSpace(p); p != "" {
 			platforms[p] = true
+		}
+	}
+	buildRoot := os.Getenv("CATALOG_BUILD_ROOT")
+	if buildRoot == "" {
+		for _, root := range []string{".", ".."} {
+			if isFile(filepath.Join(root, "scripts/catalog/build-art.mjs")) {
+				buildRoot, _ = filepath.Abs(root)
+				break
+			}
 		}
 	}
 	return Config{
@@ -117,7 +130,7 @@ func ConfigFromEnv() Config {
 		GitHubToken:        os.Getenv("GITHUB_TOKEN"),
 		SteamGridDBKey:     os.Getenv("STEAMGRIDDB_API_KEY"),
 		AdminToken:         os.Getenv("CATALOG_ADMIN_TOKEN"),
-		BuildRoot:          os.Getenv("CATALOG_BUILD_ROOT"),
+		BuildRoot:          buildRoot,
 		NodeBin:            os.Getenv("CATALOG_NODE"),
 		BuildReportPath:    envOr("CATALOG_BUILD_REPORT", filepath.Join(dataDir, "catalog", "build-report.json")),
 		GitHubAPI:          "https://api.github.com",
@@ -167,37 +180,45 @@ type RunProgress struct {
 }
 
 type Service struct {
-	community []*Item
-	cfg       Config
-	cat       *Catalog
-	client    *http.Client
-	blobs     blobStore
+	community      []*Item
+	cfg            Config
+	runtimeCatalog atomic.Pointer[Catalog]
+	cat            *Catalog
+	client         *http.Client
+	blobs          blobStore
 
 	mu      sync.Mutex
 	state   *State
 	lastRun RunStats
 
-	running   atomic.Bool
-	trigger   chan bool // true = force
-	loop      atomic.Bool
-	progress  RunProgress          // guarded by mu
-	nextRunAt time.Time            // guarded by mu
-	jobs      map[string]time.Time // admin re-scrapes in progress (itemID|kind), guarded by mu
-	gcMu      sync.RWMutex         // item jobs (RLock) vs. blob garbage collection (Lock)
-	build     buildRunner
+	running     atomic.Bool
+	stopRefresh context.CancelFunc
+	trigger     chan bool // true = force
+	loop        atomic.Bool
+	progress    RunProgress          // guarded by mu
+	nextRunAt   time.Time            // guarded by mu
+	jobs        map[string]time.Time // admin re-scrapes in progress (itemID|kind), guarded by mu
+	gcMu        sync.RWMutex         // item jobs (RLock) vs. blob garbage collection (Lock)
+	build       buildRunner
 
 	syncJobs bool // tests: RescrapeItem waits for the job
 
 	versions versionCache // GitHub release lists for the versions endpoint (versions.go)
 
-	respMu   sync.RWMutex
-	response []byte
-	respETag string
-	itemResp map[string][]byte
+	rebuildMu sync.Mutex
+	respMu    sync.RWMutex
+	response  []byte
+	respETag  string
+	itemResp  map[string][]byte
 }
 
 func New(cfg Config) (*Service, error) {
-	cat, err := Load(cfg.CatalogPath)
+	runtimePath := filepath.Join(cfg.DataDir, "published.json")
+	initial := cfg.CatalogPath
+	if initial == "" && isFile(runtimePath) {
+		initial = runtimePath
+	}
+	cat, err := Load(initial)
 	if err != nil {
 		return nil, err
 	}
@@ -224,11 +245,41 @@ func New(cfg Config) (*Service, error) {
 		log.Printf("[catalog] community: %v", err)
 	}
 	s.build.init(cfg)
+	if s.build.disabled == "" {
+		if err := os.MkdirAll(cfg.DataDir, 0755); err != nil {
+			return nil, err
+		}
+		s.build.exportPath = runtimePath + ".next"
+		s.build.publish = func(path string) error {
+			next, err := Load(path)
+			if err != nil {
+				return err
+			}
+			if len(next.Items) == 0 {
+				return errors.New("catálogo vazio")
+			}
+			if err := os.Rename(path, runtimePath); err != nil {
+				return err
+			}
+			s.runtimeCatalog.Store(next)
+			if cfg.OnCatalogPublished != nil {
+				cfg.OnCatalogPublished(next)
+			}
+			s.rebuildResponse()
+			s.TriggerRefresh(false)
+			return nil
+		}
+	}
 	s.rebuildResponse()
 	return s, nil
 }
 
-func (s *Service) Catalog() *Catalog { return s.cat }
+func (s *Service) Catalog() *Catalog {
+	if cat := s.runtimeCatalog.Load(); cat != nil {
+		return cat
+	}
+	return s.cat
+}
 
 // Run refreshes on a timer until ctx ends. Safe to call once in a goroutine.
 func (s *Service) Run(ctx context.Context) {
@@ -267,7 +318,7 @@ func (s *Service) StartRefresh(force, retryMissing bool) bool {
 	}
 	if retryMissing {
 		s.mu.Lock()
-		for _, it := range s.cat.Items {
+		for _, it := range s.Catalog().Items {
 			for _, kind := range imageKinds(it) {
 				if st := s.state.Images[imageKey(it.ID, kind)]; st != nil && (st.SHA256 == "" || !s.blobs.has(st.SHA256)) {
 					st.NextCheckAt = time.Time{}
@@ -291,7 +342,7 @@ var ErrBusy = errors.New("já está em andamento")
 // RescrapeItem re-discovers the images of one item in the background (all kinds, or just `kind`).
 // It ignores the schedule and records every source tried. Returns the kinds queued.
 func (s *Service) RescrapeItem(id, kind string) ([]string, error) {
-	it := s.cat.Get(id)
+	it := s.Catalog().Get(id)
 	if it == nil {
 		return nil, ErrNotFound
 	}
@@ -375,6 +426,11 @@ func (s *Service) Refresh(ctx context.Context, force bool) (RunStats, error) {
 
 // refresh is one run; the caller holds s.running.
 func (s *Service) refresh(ctx context.Context, force bool, trigger string) (RunStats, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	s.mu.Lock()
+	s.stopRefresh = cancel
+	s.mu.Unlock()
+	defer func() { cancel(); s.mu.Lock(); s.stopRefresh = nil; s.mu.Unlock() }()
 	now := time.Now()
 	stats := RunStats{StartedAt: now, Trigger: trigger, Forced: force}
 	defer s.setProgress("", 0, 0, "")
@@ -385,7 +441,7 @@ func (s *Service) refresh(ctx context.Context, force bool, trigger string) (RunS
 		stats.Errors++
 	}
 	s.mu.Lock()
-	items := append(append([]*Item{}, s.cat.Items...), s.community...)
+	items := append(append([]*Item{}, s.Catalog().Items...), s.community...)
 	s.mu.Unlock()
 	sources := (&Catalog{Items: items}).Sources()
 	for i, ref := range sources {
@@ -457,11 +513,11 @@ func (s *Service) refresh(ctx context.Context, force bool, trigger string) (RunS
 	}
 
 	// 4) images
-	for i, it := range s.cat.Items {
+	for i, it := range s.Catalog().Items {
 		if ctx.Err() != nil {
 			break
 		}
-		s.setProgress("images", i, len(s.cat.Items), it.ID)
+		s.setProgress("images", i, len(s.Catalog().Items), it.ID)
 		for _, kind := range imageKinds(it) {
 			r := s.checkImage(ctx, it, kind, now, false)
 			if !r.Checked {
@@ -603,7 +659,7 @@ func (s *Service) mirrorPending(ctx context.Context, now time.Time) (int, int64)
 			defer func() { <-sem }()
 			sha, size, _, _, _, err := s.downloadWith(ctx, j.client, j.url, s.cfg.MaxMirrorBytes, nil)
 			if err == nil && strings.HasSuffix(strings.ToLower(j.name), ".apk") {
-				err = verifyAPK(s.blobs.path(sha))
+				err = VerifyAPK(s.blobs.path(sha))
 			}
 			s.mu.Lock()
 			defer s.mu.Unlock()
@@ -649,6 +705,9 @@ func (s *Service) mirrorSelectionLocked() map[string]bool {
 	var cands []cand
 	for key, r := range s.state.Resolved {
 		platform := key[strings.LastIndex(key, "|")+1:]
+		if s.cfg.PublicBaseURL != "" && strings.HasPrefix(r.OfficialURL, strings.TrimSuffix(s.cfg.PublicBaseURL, "/api")+"/api/ports/files/") {
+			continue
+		}
 		if r.OfficialURL == "" || seen[r.OfficialURL] || !s.cfg.MirrorPlatform[platform] || r.Size > s.cfg.MaxMirrorBytes {
 			continue
 		}
@@ -750,8 +809,9 @@ type livePlatform struct {
 }
 
 type liveImages struct {
-	Logo  string `json:"logo,omitempty"`
-	Cover string `json:"cover,omitempty"`
+	Gameplay string `json:"gameplay,omitempty"`
+	Logo     string `json:"logo,omitempty"`
+	Cover    string `json:"cover,omitempty"`
 }
 
 type liveInfo struct {
@@ -762,7 +822,7 @@ type liveInfo struct {
 func (s *Service) abs(p string) string { return s.cfg.PublicBaseURL + p }
 
 func (s *Service) liveLocked(it *Item) liveInfo {
-	info := liveInfo{Platforms: map[string]livePlatform{}}
+	info := liveInfo{Platforms: map[string]livePlatform{}, Images: liveImages{Gameplay: it.GameplayURL}}
 	for _, platform := range Platforms {
 		r := s.state.Resolved[resolvedKey(it.ID, platform)]
 		if r == nil {
@@ -793,10 +853,13 @@ func (s *Service) liveLocked(it *Item) liveInfo {
 }
 
 func (s *Service) rebuildResponse() {
+	s.rebuildMu.Lock()
+	defer s.rebuildMu.Unlock()
+	snapshot := s.Catalog()
 	s.mu.Lock()
 	ports, emus := []json.RawMessage{}, []json.RawMessage{}
 	items := map[string][]byte{}
-	for _, it := range s.cat.Items {
+	for _, it := range snapshot.Items {
 		var obj map[string]any
 		if json.Unmarshal(it.Raw, &obj) != nil {
 			continue
@@ -818,13 +881,13 @@ func (s *Service) rebuildResponse() {
 	s.mu.Unlock()
 
 	body, _ := json.Marshal(map[string]any{
-		"schemaVersion": s.cat.SchemaVersion,
+		"schemaVersion": snapshot.SchemaVersion,
 		"updatedAt":     updated,
 		"communityLive": communityLive,
 		"ports":         ports,
 		"emulators":     emus,
-		"emulatorPicks": s.cat.EmulatorPicks,
-		"systemOrder":   s.cat.SystemOrder,
+		"emulatorPicks": snapshot.EmulatorPicks,
+		"systemOrder":   snapshot.SystemOrder,
 	})
 	sum := sha256.Sum256(body)
 	s.respMu.Lock()
@@ -832,7 +895,7 @@ func (s *Service) rebuildResponse() {
 	s.respMu.Unlock()
 }
 
-func verifyAPK(path string) error {
+func VerifyAPK(path string) error {
 	archive, err := zip.OpenReader(path)
 	if err != nil {
 		return err
