@@ -7,6 +7,8 @@
 import { COVER_SOURCES, LOGO_SOURCES, artKey } from "./data/artSources";
 import { GENERATED_ART, type GeneratedArt } from "./data/artSources.generated";
 import { gameKey } from "./data/gameKey";
+import { isRejectedArt, isVerifiedCover } from "./artReview";
+export { noteArtReview, isRejectedArt } from "./artReview";
 
 export interface ArtRef {
   url: string;
@@ -47,14 +49,20 @@ export function coverArt(projectName: string, scraped?: string): ArtRef[] {
   const bundled = bundledCover(projectName);
   const isBoxArt = (COVER_SOURCES[projectName]?.fit ?? "cover") === "cover";
   const out: ArtRef[] = [];
-  if (bundled && isBoxArt) out.push({ url: bundled, fit: "cover" });
-  if (scraped) out.push({ url: scraped, fit: "cover" });
-  // Curada mas ainda não baixada para o pacote (npm run art:fetch): usa a URL de origem direto
+  // Capa conferida pela revisão do servidor vem antes de tudo; a do pacote fica só como reserva.
+  const verified = isVerifiedCover(scraped);
+  if (verified) out.push({ url: scraped!, fit: "cover" });
+  // A capa do pacote é a mesma da fonte curada: se a revisão rejeitou essa fonte, ela sai também.
   const curated = COVER_SOURCES[projectName];
+  const bundledOk = !!bundled && !isRejectedArt(curated?.url);
+  if (bundledOk && isBoxArt) out.push({ url: bundled!, fit: "cover" });
+  if (scraped && !verified) out.push({ url: scraped, fit: "cover" });
+  // Curada mas ainda não baixada para o pacote (npm run art:fetch): usa a URL de origem direto
   if (!bundled && curated?.url) out.push({ url: curated.url, fit: curated.fit ?? "cover" });
   for (const c of generatedArt(projectName)?.covers ?? []) out.push({ url: c.url, fit: c.fit });
-  if (bundled && !isBoxArt) out.push({ url: bundled, fit: "contain" });
-  return out;
+  if (bundledOk && !isBoxArt) out.push({ url: bundled!, fit: "contain" });
+  const seen = new Set<string>();
+  return out.filter((a) => !isRejectedArt(a.url) && !seen.has(a.url) && !!seen.add(a.url));
 }
 
 /** Candidate images for an emulator logo, best first. */

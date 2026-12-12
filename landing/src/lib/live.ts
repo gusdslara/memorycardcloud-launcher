@@ -2,6 +2,7 @@
 import { writable } from "svelte/store";
 import type { LiveInfo } from "$shared/types/install";
 import { API_BASE } from "./site";
+import { noteArtReview } from "$shared/art";
 
 export const live = writable<Record<string, LiveInfo>>({});
 export const liveStatus = writable<"idle" | "loading" | "ready" | "offline">("idle");
@@ -28,7 +29,20 @@ export function loadLive(fetchImpl: typeof fetch = fetch) {
         for (const [k, v] of Object.entries(it.live.platforms ?? {}) as [keyof LiveInfo["platforms"], any][]) {
           platforms[k] = { ...v, mirrorUrl: abs(v.mirrorUrl) };
         }
-        out[it.id] = { platforms, images: { logo: abs(it.live.images?.logo), cover: abs(it.live.images?.cover) } };
+        const im = it.live.images ?? {};
+        out[it.id] = {
+          platforms,
+          images: {
+            logo: abs(im.logo),
+            cover: abs(im.cover),
+            gameplay: abs(im.gameplay),
+            coverVerified: im.coverVerified,
+            reviewed: im.reviewed,
+            shots: (im.shots ?? []).map((u: string) => abs(u)!),
+            rejected: im.rejected,
+          },
+        };
+        noteArtReview(out[it.id].images);
       }
       live.set(out);
       liveStatus.set("ready");

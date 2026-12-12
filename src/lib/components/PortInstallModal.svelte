@@ -45,7 +45,7 @@
   import { loadGameMeta, type GameMeta } from "../gameMeta";
   import ItemArt from "./ItemArt.svelte";
   import ShotCarousel from "./ShotCarousel.svelte";
-  import { coverArt, generatedArt } from "../art";
+  import { coverArt, generatedArt, isRejectedArt } from "../art";
   import { formatReleased } from "../gameMetaFormat";
   import { liveCatalog } from "../services/catalogApi";
   import { estimateInstallSize, formatApproxBytes } from "../data/installSize";
@@ -292,8 +292,13 @@
   $: cover = coverArt(port.projectName, port.images?.cover ?? port.coverUrl);
   $: logo = generatedArt(port.projectName)?.logo;
   let logoFailed = false;
-  $: gameplay = $liveCatalog[port.id]?.images?.gameplay || port.gameplayUrl;
-  $: screenshots = [...(gameplay ? [{url: gameplay, source: "project"}] : []), ...(gameMeta?.shots ?? []).filter(s => s.url !== gameplay)];
+  // Revisão por IA do servidor: com a gameplay revisada, só entram as screenshots conferidas;
+  // sem revisão, as do pacote menos as que o servidor rejeitou (capa listada como screenshot, outro jogo…).
+  $: liveImages = $liveCatalog[port.id]?.images;
+  $: gameplay = liveImages?.reviewed ? liveImages.gameplay : liveImages?.gameplay || (isRejectedArt(port.gameplayUrl) ? undefined : port.gameplayUrl);
+  $: screenshots = liveImages?.reviewed
+    ? (liveImages.shots ?? []).map((url) => ({ url, source: "project" }))
+    : [...(gameplay ? [{ url: gameplay, source: "project" }] : []), ...(gameMeta?.shots ?? []).filter((s) => s.url !== gameplay && !isRejectedArt(s.url))];
   $: backdrop = screenshots[0]?.url ?? cover[0]?.url;
   $: typeLabel = port.portType === "decomp" ? "Decompilação" : port.portType === "recomp" ? "Recompilação" : "Port nativo";
   $: reports = port.stats?.reports;

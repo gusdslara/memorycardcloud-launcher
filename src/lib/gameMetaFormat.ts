@@ -25,6 +25,7 @@ export const SHOT_SOURCE_LABEL: Record<string, string> = {
   wikimedia: "Wikimedia Commons",
   "awesome-decomp": "awesome-decomp-games",
   osgameclones: "OSGameClones",
+  memorycard: "MemoryCard (conferidas)",
 };
 
 export const META_SOURCE_LABEL: Record<string, string> = {

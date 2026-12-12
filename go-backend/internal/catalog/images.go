@@ -432,9 +432,11 @@ func (s *Service) checkImage(ctx context.Context, it *Item, kind string, now tim
 	if pref := preferredImages(it, kind); len(pref) > 0 {
 		preferred = pref[0].URL
 	}
-	prefChanged := preferred != "" && st.SourceURL != preferred && st.Preferred != preferred
+	// An image approved by the AI review stays; a rejected URL never comes back.
+	prefChanged := preferred != "" && st.SourceURL != preferred && st.Preferred != preferred && !st.approved() && !st.isRejected(preferred)
 	due := force || st.NextCheckAt.IsZero() || now.After(st.NextCheckAt) || (st.SHA256 != "" && !s.blobs.has(st.SHA256)) || prefChanged
 	cached := *st
+	rejected := append([]string(nil), st.Rejected...)
 	s.mu.Unlock()
 	if !due {
 		return imageCheck{}
@@ -510,6 +512,10 @@ func (s *Service) checkImage(ctx context.Context, it *Item, kind string, now tim
 				continue
 			}
 			tried[c.URL] = true
+			if cached.isRejected(c.URL) {
+				log.add(ImageAttempt{Source: c.Source, URL: c.URL, Result: ResultRejected, Detail: "rejeitada pela revisão (não é a capa deste jogo)"})
+				continue
+			}
 			if result, ok = try(c, ""); ok {
 				revalidated = result.SourceURL == cached.SourceURL && result.SHA256 == cached.SHA256
 				break
@@ -525,7 +531,12 @@ func (s *Service) checkImage(ctx context.Context, it *Item, kind string, now tim
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ok {
+		ai := st.AI
 		*st = result
+		st.Rejected = rejected
+		if result.SHA256 == cached.SHA256 {
+			st.AI = ai // same file: the review still holds
+		}
 		st.Preferred = preferred
 		st.Attempts, st.CheckedAt = log.bounded(), now
 		return imageCheck{Checked: true, Found: true, Revalidated: revalidated}

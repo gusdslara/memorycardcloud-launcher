@@ -11,6 +11,7 @@
   import AdminSection from "$lib/components/AdminSection.svelte";
   import AdminPortSubmissions from "$lib/components/AdminPortSubmissions.svelte";
   import AdminScrapeBots from "$lib/components/AdminScrapeBots.svelte";
+  import AdminAIReview from "$lib/components/AdminAIReview.svelte";
   import ManualPortForm from "$lib/components/ManualPortForm.svelte";
   import AdminPortHunter from "$lib/components/AdminPortHunter.svelte";
   import AdminGameRequests from "$lib/components/AdminGameRequests.svelte";
@@ -19,7 +20,7 @@
   import ConfirmHost from "$lib/components/ConfirmHost.svelte";
   import { confirmDialog } from "$lib/confirm";
 
-  type AdminTab = "usuarios" | "roms" | "jogos" | "app" | "ports" | "cacador" | "novidades" | "comentarios" | "robos" | "discover" | "cadastro" | "ports-build" | "art" | "media";
+  type AdminTab = "usuarios" | "roms" | "jogos" | "app" | "ports" | "cacador" | "novidades" | "comentarios" | "robos" | "discover" | "cadastro" | "ports-build" | "art" | "media" | "ia";
   const TABS: { id: AdminTab; label: string }[] = [
     { id: "usuarios", label: "Usuários" },
     { id: "roms", label: "Biblioteca de ROMs" },
@@ -35,6 +36,7 @@
     { id: "ports-build", label: "Montagem do catálogo" },
     { id: "art", label: "Capas dos jogos" },
     { id: "media", label: "Gameplay e metadados" },
+    { id: "ia", label: "Revisão por IA" },
   ];
   let adminTab = $state<AdminTab>("usuarios");
   let foldersOpen = $state(false);
@@ -212,6 +214,8 @@
       <p class="muted lead">Jogos novos que o app mostra no modal e na notificação de todos. Ajuste o anúncio, a capa e a visibilidade de cada novidade.</p>
     {:else if adminTab === "comentarios"}
       <p class="muted lead">Comentários mais recentes de todos os ports, para moderar.</p>
+    {:else if adminTab === "ia"}
+      <p class="muted lead">Um modelo de visão (OpenAI ou Gemini) confere se cada capa é mesmo a do jogo e se as screenshots são gameplay dele. O que estiver errado é trocado por outra fonte aprovada ou escondido do app e do site.</p>
     {:else if ["robos", "discover", "ports-build", "art", "media"].includes(adminTab)}
       <p class="muted lead">Acompanhe a execução, consulte os resultados e inicie uma atualização.</p>
     {:else}
@@ -226,7 +230,7 @@
     <nav class="admin-nav" aria-label="Navegação do superadmin">
       {#each ["Operação", "Robôs"] as group}
         <div><h2>{group}</h2><div class="admintabs">
-          {#each TABS.filter(t => ["cacador","robos","discover","ports-build","art","media"].includes(t.id) === (group === "Robôs")) as t (t.id)}
+          {#each TABS.filter(t => ["cacador","robos","discover","ports-build","art","media","ia"].includes(t.id) === (group === "Robôs")) as t (t.id)}
             <button class="chip" aria-pressed={adminTab === t.id} onclick={() => setTab(t.id)}>{t.label}</button>
           {/each}
         </div></div>
@@ -260,6 +264,8 @@
     <AdminNews />
   {:else if adminTab === "comentarios"}
     <AdminComments />
+  {:else if adminTab === "ia"}
+    <AdminAIReview />
   {:else if ["robos", "discover", "ports-build", "art", "media"].includes(adminTab)}
     {#key adminTab}<AdminScrapeBots robot={adminTab === "ports-build" ? "ports" : adminTab} />{/key}
   {:else if cfg}

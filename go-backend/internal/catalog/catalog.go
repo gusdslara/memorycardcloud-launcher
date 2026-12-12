@@ -113,6 +113,12 @@ type Item struct {
 	ExternalIDs map[string]string `json:"externalIds,omitempty"`
 	// AlternativeOf is set on alternative ports of the same game (id of the primary port).
 	AlternativeOf string `json:"alternativeOf,omitempty"`
+	Description   string `json:"description,omitempty"`
+
+	// Game = facts about the original game (catalog.json "games", built by scripts/catalog/build-meta.mjs),
+	// Shots = its screenshots, unverified. Both feed the AI review (ai_review.go).
+	Game  *GameFacts `json:"-"`
+	Shots []string   `json:"-"`
 
 	Raw json.RawMessage `json:"-"`
 }
@@ -255,8 +261,18 @@ func (c *Catalog) PortsByExternalID(service string) map[string][]string {
 	return out
 }
 
+// GameFacts are what the build knows about the original game of a port (Wikidata, Steam, IGDB).
+type GameFacts struct {
+	Name       string   `json:"name,omitempty"`
+	Released   string   `json:"released,omitempty"`
+	Platforms  []string `json:"platforms,omitempty"`
+	Developers []string `json:"developers,omitempty"`
+	SteamAppID int      `json:"steamAppId,omitempty"`
+}
+
 type catalogFile struct {
 	Games map[string]struct {
+		GameFacts
 		Shots []struct {
 			URL string `json:"url"`
 		} `json:"shots"`
@@ -287,8 +303,17 @@ func Parse(b []byte) (*Catalog, error) {
 			if _, dup := c.byID[it.ID]; dup {
 				return nil, fmt.Errorf("id duplicado no catálogo: %s", it.ID)
 			}
-			if shots := f.Games[it.ProjectName].Shots; len(shots) > 0 && it.GameplayURL == "" {
-				it.GameplayURL = shots[0].URL
+			if g, ok := f.Games[it.ProjectName]; ok {
+				facts := g.GameFacts
+				it.Game = &facts
+				for _, sh := range g.Shots {
+					if sh.URL != "" {
+						it.Shots = append(it.Shots, sh.URL)
+					}
+				}
+			}
+			if len(it.Shots) > 0 && it.GameplayURL == "" {
+				it.GameplayURL = it.Shots[0]
 			}
 			it.Raw = append(json.RawMessage(nil), raw...)
 			c.Items = append(c.Items, it)

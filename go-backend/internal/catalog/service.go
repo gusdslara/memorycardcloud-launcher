@@ -57,6 +57,10 @@ type Config struct {
 	SteamCDN           string
 	SteamGridDBAPI     string
 	GiteaBaseOverride  string
+	// AI review (ai_client.go / ai_review.go)
+	OpenAIAPI     string
+	GeminiAPI     string
+	SteamStoreAPI string
 }
 
 func envDur(k string, def time.Duration) time.Duration {
@@ -139,6 +143,9 @@ func ConfigFromEnv() Config {
 		WikipediaActionAPI: "https://en.wikipedia.org/w/api.php",
 		SteamCDN:           "https://cdn.cloudflare.steamstatic.com",
 		SteamGridDBAPI:     "https://www.steamgriddb.com/api/v2",
+		OpenAIAPI:          envOr("OPENAI_BASE_URL", "https://api.openai.com/v1"),
+		GeminiAPI:          envOr("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"),
+		SteamStoreAPI:      "https://store.steampowered.com/api",
 	}
 }
 
@@ -205,6 +212,9 @@ type Service struct {
 
 	versions versionCache // GitHub release lists for the versions endpoint (versions.go)
 
+	ai    aiConfigStore // AI review settings (ai_client.go)
+	aiRun aiRunner      // AI review job (ai_review.go)
+
 	rebuildMu sync.Mutex
 	respMu    sync.RWMutex
 	response  []byte
@@ -241,6 +251,13 @@ func New(cfg Config) (*Service, error) {
 	if n := len(st.Runs); n > 0 {
 		s.lastRun = st.Runs[n-1]
 	}
+	if s.cfg.OpenAIAPI == "" {
+		s.cfg.OpenAIAPI = "https://api.openai.com/v1"
+	}
+	if s.cfg.GeminiAPI == "" {
+		s.cfg.GeminiAPI = "https://generativelanguage.googleapis.com/v1beta"
+	}
+	s.ai.load(cfg.DataDir)
 	if err := s.updateCommunity(); err != nil {
 		log.Printf("[catalog] community: %v", err)
 	}
@@ -559,6 +576,11 @@ func (s *Service) refresh(ctx context.Context, force bool, trigger string) (RunS
 	}
 	s.mu.Unlock()
 	s.rebuildResponse()
+	if cfg := s.ai.get(); cfg.Ready() && cfg.AutoReview && ctx.Err() == nil {
+		if n, err := s.StartAIReview(ScopeUnreviewed, 0, nil, "auto", false); err == nil && n > 0 {
+			log.Printf("[catalog] revisão por IA automática: %d itens", n)
+		}
+	}
 	return stats, err
 }
 
@@ -795,6 +817,7 @@ func (s *Service) referencedBlobs() map[string]bool {
 			keep[img.SHA256] = true
 		}
 	}
+	s.aiBlobsLocked(keep)
 	return keep
 }
 
@@ -812,6 +835,13 @@ type liveImages struct {
 	Gameplay string `json:"gameplay,omitempty"`
 	Logo     string `json:"logo,omitempty"`
 	Cover    string `json:"cover,omitempty"`
+	// AI review (ai_review.go): CoverVerified = the cover was approved; Reviewed = the gameplay was
+	// reviewed, so Shots is the verified list (use it instead of bundled screenshots);
+	// Rejected = image URLs that are NOT this game's cover/gameplay (hide them from bundled data too).
+	CoverVerified bool     `json:"coverVerified,omitempty"`
+	Reviewed      bool     `json:"reviewed,omitempty"`
+	Shots         []string `json:"shots,omitempty"`
+	Rejected      []string `json:"rejected,omitempty"`
 }
 
 type liveInfo struct {
@@ -848,6 +878,9 @@ func (s *Service) liveLocked(it *Item) liveInfo {
 				info.Images.Cover = u
 			}
 		}
+	}
+	if it.Kind == "port" {
+		s.aiLiveLocked(it, &info.Images)
 	}
 	return info
 }

@@ -215,5 +215,8 @@ func (s *Service) ImageFile(sha string) (File, error) {
 			return File{Path: s.blobs.path(sha), ContentType: img.ContentType}, nil
 		}
 	}
+	if ct, ok := s.aiShotFileLocked(sha); ok && s.blobs.has(sha) {
+		return File{Path: s.blobs.path(sha), ContentType: ct}, nil
+	}
 	return File{}, ErrNotFound
 }

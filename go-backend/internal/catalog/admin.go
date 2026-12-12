@@ -101,6 +101,7 @@ func (s *Service) AdminHandler() http.Handler {
 		s.build.cancel()
 		writeJSON(w, 202, map[string]bool{"stopping": true})
 	})
+	s.mountAIAdmin(mux) // AI review (ai_admin.go)
 	return mux
 }
 
@@ -146,6 +147,9 @@ type AdminImage struct {
 
 // isFallbackImage: the stored image is not real box art / logo but a stand-in.
 func isFallbackImage(it *Item, kind string, st *ImageState) bool {
+	if st.approved() {
+		return false // confirmed by the AI review or the admin
+	}
 	switch st.Source {
 	case "github", "website":
 		return true

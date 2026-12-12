@@ -79,7 +79,24 @@ type ImageState struct {
 	// (bounded to maxAttempts, replaced on every check). Shown to the superadmin.
 	CheckedAt time.Time      `json:"checkedAt,omitempty"`
 	Attempts  []ImageAttempt `json:"attempts,omitempty"`
+	// AI is the verdict of the AI review on the stored image (ai_review.go). An approved image is kept:
+	// the scraper only revalidates it and never swaps it for another candidate.
+	AI *AIVerdict `json:"ai,omitempty"`
+	// Rejected lists source URLs that are not this item's image (AI review or the admin): never used again.
+	Rejected []string `json:"rejected,omitempty"`
 }
+
+func (st *ImageState) isRejected(u string) bool {
+	for _, r := range st.Rejected {
+		if r == u {
+			return true
+		}
+	}
+	return false
+}
+
+// approved = the stored image was confirmed by the AI or by the admin.
+func (st *ImageState) approved() bool { return st.AI != nil && st.AI.OK && st.SHA256 != "" }
 
 // maxRuns bounds the run history kept in state.json.
 const maxRuns = 20
@@ -91,6 +108,8 @@ type State struct {
 	Images   map[string]*ImageState  `json:"images"`   // itemID|kind
 	// Runs = the last scraper runs, oldest first (survives restarts).
 	Runs []RunStats `json:"runs,omitempty"`
+	// AI = the AI review of covers and gameplay screenshots (ai_review.go).
+	AI *AIState `json:"ai,omitempty"`
 }
 
 func newState() *State {
@@ -99,6 +118,7 @@ func newState() *State {
 		Resolved: map[string]*Resolved{},
 		Mirrors:  map[string]*MirrorState{},
 		Images:   map[string]*ImageState{},
+		AI:       (*AIState)(nil).normalized(),
 	}
 }
 
@@ -127,6 +147,7 @@ func loadState(path string) (*State, error) {
 	if st.Images == nil {
 		st.Images = map[string]*ImageState{}
 	}
+	st.AI = st.AI.normalized()
 	return st, nil
 }
 

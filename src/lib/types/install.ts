@@ -94,7 +94,18 @@ export interface LivePlatform {
 
 export interface LiveInfo {
   platforms: Partial<Record<import("./ports").SupportedPlatform, LivePlatform>>;
-  images: { logo?: string; cover?: string; gameplay?: string };
+  images: {
+    logo?: string;
+    cover?: string;
+    gameplay?: string;
+    /** Revisão por IA (go-backend/internal/catalog/ai_review.go): a capa foi conferida. */
+    coverVerified?: boolean;
+    /** A gameplay foi revisada: `shots` é a lista conferida (usar no lugar das screenshots do pacote). */
+    reviewed?: boolean;
+    shots?: string[];
+    /** URLs que NÃO são capa/gameplay deste jogo: esconder também dos dados do pacote. */
+    rejected?: string[];
+  };
 }
 
 export type InstallStage =

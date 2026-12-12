@@ -13,7 +13,7 @@
   import { downloadOptions } from "$lib/downloads";
   import DownloadPanel from "$lib/components/DownloadPanel.svelte";
   import SubscribeCallout from "$lib/components/SubscribeCallout.svelte";
-  import { coverArt } from "$shared/art";
+  import { coverArt, isRejectedArt } from "$shared/art";
   import GameDetails from "$shared/components/GameDetails.svelte";
   import { analyzeGameNeeds } from "$shared/services/gameNeeds.ts";
   import { estimateInstallSize, formatApproxBytes } from "$shared/data/installSize.ts";
@@ -24,6 +24,16 @@
   const options = $derived(portOptions(port.id));
   const gameTitle = $derived(options[0]?.projectName ?? port.projectName);
   const cover = $derived(options.map((p) => $live[p.id]?.images.cover).find(Boolean));
+  // Screenshots: com a gameplay revisada pelo servidor (IA), só as conferidas; senão as do build menos as rejeitadas
+  const reviewed = $derived(options.map((p) => $live[p.id]?.images).find((im) => im?.reviewed));
+  const meta = $derived.by(() => {
+    if (!data.meta && !reviewed) return undefined;
+    const base = data.meta ?? {};
+    const shots = reviewed
+      ? (reviewed.shots ?? []).map((url) => ({ url, source: "memorycard" }))
+      : (base.shots ?? []).filter((s) => !isRejectedArt(s.url));
+    return { ...base, shots };
+  });
   function switchProject(id: string) {
     if (id !== port.id) goto(`/ports/${id}/`, { replaceState: true, noScroll: true, keepFocus: true });
   }
@@ -118,7 +128,7 @@
       </section>
 
       <div class="card card-lg">
-        <GameDetails meta={data.meta ?? undefined} title={gameTitle} variant="page" headingLevel={2} />
+        <GameDetails meta={meta} title={gameTitle} variant="page" headingLevel={2} />
       </div>
 
       <section class="card card-lg stack-sm" aria-labelledby="req-title">

@@ -10,6 +10,7 @@ import { API_BASE_URL } from "../config.ts";
 import type { LiveInfo } from "../types/install";
 import type { PortItem } from "../types/ports";
 import { newPortsFrom } from "./communityPorts.ts";
+import { noteArtReview } from "../artReview.ts";
 
 const CACHE_KEY = "mc_catalog_live_v1";
 const FRESH_MS = 5 * 60 * 1000;
@@ -33,6 +34,12 @@ export function setKnownPortIds(ids: Iterable<string>) {
 
 /** id → live info. Components subscribe to show artwork as soon as it arrives. */
 export const liveCatalog = writable<Record<string, LiveInfo>>({});
+
+/** Publica o catálogo ao vivo, registrando antes a revisão de arte (capas conferidas, URLs rejeitadas). */
+function publish(live: Record<string, LiveInfo>) {
+  for (const info of Object.values(live)) noteArtReview(info.images);
+  liveCatalog.set(live);
+}
 
 let memory: CachedCatalog | null = null;
 let inflight: Promise<Record<string, LiveInfo>> | null = null;
@@ -69,7 +76,15 @@ function normalize(live: LiveInfo): LiveInfo {
   }
   return {
     platforms,
-    images: { gameplay: absoluteApiUrl(live.images?.gameplay), logo: absoluteApiUrl(live.images?.logo), cover: absoluteApiUrl(live.images?.cover) },
+    images: {
+      gameplay: absoluteApiUrl(live.images?.gameplay),
+      logo: absoluteApiUrl(live.images?.logo),
+      cover: absoluteApiUrl(live.images?.cover),
+      coverVerified: live.images?.coverVerified,
+      reviewed: live.images?.reviewed,
+      shots: live.images?.shots?.map((u) => absoluteApiUrl(u)!),
+      rejected: live.images?.rejected,
+    },
   };
 }
 
@@ -77,7 +92,7 @@ export const CatalogApi = {
   /** Loads live data (cached 5 min, revalidated with ETag). Never throws. */
   async load(force = false): Promise<Record<string, LiveInfo>> {
     memory ??= readCache();
-    if (memory) liveCatalog.set(memory.live);
+    if (memory) publish(memory.live);
     if (!force && memory && Date.now() - memory.savedAt < FRESH_MS) return memory.live;
     if (inflight) return inflight;
 
@@ -105,7 +120,7 @@ export const CatalogApi = {
         const newPorts = knownIds ? newPortsFrom(body, knownIds) : memory?.newPorts;
         memory = { etag: res.headers.get("ETag") ?? undefined, savedAt: Date.now(), live, newPorts };
         writeCache(memory);
-        liveCatalog.set(live);
+        publish(live);
         return live;
       } catch {
         return memory?.live ?? {};
