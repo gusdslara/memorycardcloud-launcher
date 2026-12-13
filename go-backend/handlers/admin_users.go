@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"go-backend/database"
-	"go-backend/internal/payment"
 	"go-backend/models"
 
 	"github.com/gofiber/fiber/v2"
@@ -703,9 +702,9 @@ func AdminDeleteUser(c *fiber.Ctx) error {
 	}
 	warnings := []string{}
 	if u.AsaasSubscriptionID != "" && c.Query("cancel_billing") != "0" {
-		if key := os.Getenv("ASAAS_API_KEY"); key == "" {
+		if cl, ok := asaasClient(); !ok {
 			warnings = append(warnings, "ASAAS_API_KEY não configurada: cancele a assinatura no painel do Asaas")
-		} else if err := payment.NewAsaasClient(key).DeleteSubscription(u.AsaasSubscriptionID); err != nil {
+		} else if err := cl.DeleteSubscription(u.AsaasSubscriptionID); err != nil {
 			warnings = append(warnings, fmt.Sprintf("Não foi possível cancelar a assinatura no Asaas (%v): cancele no painel", err))
 		}
 	}

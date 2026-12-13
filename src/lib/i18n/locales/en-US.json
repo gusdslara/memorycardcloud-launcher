@@ -187,6 +187,32 @@
       "cloudSubtitle": "Monthly or yearly (2 months free).",
       "short": "Ad-free forever",
       "includedLifetime": "Includes Ad-free forever"
+    },
+    "checkout": {
+      "yourPlan": "Your plan: {plan}",
+      "renewsOn": "Renews on {date}.",
+      "endsOn": "Renewal canceled: valid until {date}.",
+      "cancel": "Cancel renewal",
+      "cancelConfirm": "Billing stops and the plan stays until {date}. After that, the account goes back to the free storage.",
+      "cancelYes": "Yes, cancel",
+      "cancelNo": "Keep subscription",
+      "canceled": "Renewal canceled. Your plan stays until {date}.",
+      "method": "Payment method",
+      "cardOrBoleto": "Card or boleto",
+      "loginRequired": "Sign in to subscribe: the plan is tied to your account.",
+      "payTitle": "Pay to activate {plan}",
+      "pixAlt": "PIX QR code",
+      "pixHint": "Open your bank app, choose PIX and scan the QR code, or copy the code below.",
+      "pixCode": "PIX copy-paste code",
+      "copy": "Copy",
+      "copied": "Copied",
+      "opened": "We opened the Asaas payment page in your browser. Pay by card or boleto there.",
+      "openInvoice": "Open payment page",
+      "waiting": "Waiting for the payment confirmation. The plan activates by itself, you can keep this window open.",
+      "back": "Back",
+      "doneTitle": "{plan} activated!",
+      "doneText": "Payment confirmed. Your cloud backup is unlocked and ads are gone for good.",
+      "finish": "Done"
     }
   },
   "platforms": {

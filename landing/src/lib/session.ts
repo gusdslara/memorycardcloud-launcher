@@ -13,6 +13,8 @@ export interface WebUser {
   subscription_status: string;
   subscription_plan: string;
   subscription_expires_at?: string | null;
+  asaas_subscription_id?: string;
+  subscription_canceled_at?: string | null;
   storage_limit: number;
   current_usage?: number;
   is_admin?: boolean;

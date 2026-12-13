@@ -54,6 +54,7 @@ func main() {
 		&models.PortComment{},
 		&models.GameRequest{},
 		&models.GameRequestVote{},
+		&models.PaymentEvent{},
 	)
 	database.SeedAdmin()
 	handlers.SeedDefaultPlans()
@@ -69,6 +70,8 @@ func main() {
 	handlers.StartPortHunter(context.Background())
 	// Game requests ("pedidos"): the hunter looks for the most voted ones whenever it is idle
 	handlers.StartGameRequestHunter(context.Background())
+	// Paid plans whose expiry (+72h grace) passed without payment go back to free
+	handlers.StartPlanExpiry(context.Background())
 
 	app := fiber.New(fiber.Config{
 		BodyLimit: 500 * 1024 * 1024, // 500MB
@@ -116,7 +119,8 @@ func main() {
 	app.Delete("/api/saves/:id", handlers.DeleteSave)
 
 	app.Get("/api/subscription", handlers.GetSubscription)
-	app.Post("/api/subscription", handlers.Subscribe)
+	app.Post("/api/subscription", handlers.AuthMiddleware(), handlers.Subscribe)
+	app.Delete("/api/subscription", handlers.AuthMiddleware(), handlers.CancelSubscription)
 	app.Get("/api/events", handlers.StreamEvents) // SSE Endpoint
 	app.Post("/api/webhooks/asaas", handlers.HandleAsaasWebhook)
 
@@ -138,6 +142,11 @@ func main() {
 	// Admin User Management, Plans & Google Drive
 	adminGroup := app.Group("/api/admin", handlers.AuthMiddleware(), handlers.AdminMiddleware)
 	adminGroup.Get("/plans", handlers.AdminGetPlans)
+	// Asaas connection (environment, API key, webhook) of the superadmin
+	adminGroup.Get("/payments", handlers.AdminGetPayments)
+	adminGroup.Put("/payments", handlers.AdminUpdatePayments)
+	adminGroup.Post("/payments/test", handlers.AdminTestPayments)
+	adminGroup.Post("/payments/webhook", handlers.AdminSetupPaymentsWebhook)
 	adminGroup.Post("/plans", handlers.AdminCreatePlan)
 	adminGroup.Put("/plans", handlers.UpdatePlans)
 	adminGroup.Put("/plans/:tier", handlers.AdminUpdatePlan)

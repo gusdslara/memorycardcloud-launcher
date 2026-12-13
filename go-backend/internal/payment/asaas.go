@@ -8,29 +8,196 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 )
 
-// AsaasURL overrides the Asaas API base (tests point it at a fake server). When empty, ASAAS_API_URL is
-// used (read on every call, after .env is loaded), falling back to the sandbox. Production:
-// ASAAS_API_URL=https://api.asaas.com/v3
+// AsaasURL overrides the Asaas API base (tests point it at a fake server). When empty, the client's
+// BaseURL is used (the environment chosen in /admin → Pagamentos), then ASAAS_API_URL, then the sandbox.
 var AsaasURL = ""
 
+// API bases of the two Asaas environments.
+const (
+	SandboxURL    = "https://sandbox.asaas.com/api/v3"
+	ProductionURL = "https://api.asaas.com/v3"
+)
+
 func apiBase() string {
-	if AsaasURL != "" {
-		return strings.TrimRight(AsaasURL, "/")
-	}
 	if u := strings.TrimSpace(os.Getenv("ASAAS_API_URL")); u != "" {
 		return strings.TrimRight(u, "/")
 	}
-	return "https://sandbox.asaas.com/api/v3"
+	return SandboxURL
 }
 
 type AsaasClient struct {
 	APIKey string
+	// BaseURL of the API; empty = ASAAS_API_URL, else the sandbox. AsaasURL (tests) wins over both.
+	BaseURL string
 }
 
 func NewAsaasClient(apiKey string) *AsaasClient {
 	return &AsaasClient{APIKey: apiKey}
+}
+
+// NewAsaasClientFor talks to the given environment ("production" or "sandbox").
+func NewAsaasClientFor(apiKey, env string) *AsaasClient {
+	return &AsaasClient{APIKey: apiKey, BaseURL: EnvURL(env)}
+}
+
+// EnvURL is the API base of an environment ("production" or anything else = sandbox).
+func EnvURL(env string) string {
+	if strings.EqualFold(strings.TrimSpace(env), "production") {
+		return ProductionURL
+	}
+	return SandboxURL
+}
+
+// KeyEnv tells the environment of an Asaas API key by its prefix ($aact_prod_ / $aact_hmlg_), "" when unknown.
+func KeyEnv(key string) string {
+	k := strings.TrimSpace(key)
+	switch {
+	case strings.HasPrefix(k, "$aact_prod_"):
+		return "production"
+	case strings.HasPrefix(k, "$aact_hmlg_"):
+		return "sandbox"
+	}
+	return ""
+}
+
+func (c *AsaasClient) base() string {
+	if AsaasURL != "" {
+		return strings.TrimRight(AsaasURL, "/")
+	}
+	if c.BaseURL != "" {
+		return strings.TrimRight(c.BaseURL, "/")
+	}
+	return apiBase()
+}
+
+var httpClient = &http.Client{Timeout: 30 * time.Second}
+
+// do sends a JSON request and decodes a 2xx answer into out (when not nil).
+func (c *AsaasClient) do(method, path string, in, out any) error {
+	var body io.Reader
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(b)
+	}
+	req, err := http.NewRequest(method, c.base()+path, body)
+	if err != nil {
+		return err
+	}
+	c.setHeaders(req)
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return &APIError{Status: resp.StatusCode, Body: asaasErrorText(respBody)}
+	}
+	if out != nil && len(respBody) > 0 {
+		return json.Unmarshal(respBody, out)
+	}
+	return nil
+}
+
+// APIError is a non-2xx answer of Asaas.
+type APIError struct {
+	Status int
+	Body   string
+}
+
+func (e *APIError) Error() string { return fmt.Sprintf("Asaas %d: %s", e.Status, e.Body) }
+
+// asaasErrorText keeps the readable part of an Asaas error ({"errors":[{"description":...}]}).
+func asaasErrorText(b []byte) string {
+	var e struct {
+		Errors []struct {
+			Description string `json:"description"`
+		} `json:"errors"`
+	}
+	if json.Unmarshal(b, &e) == nil && len(e.Errors) > 0 {
+		parts := make([]string, 0, len(e.Errors))
+		for _, x := range e.Errors {
+			parts = append(parts, x.Description)
+		}
+		return strings.Join(parts, "; ")
+	}
+	s := strings.TrimSpace(string(b))
+	if len(s) > 300 {
+		s = s[:300]
+	}
+	if s == "" {
+		return "sem resposta"
+	}
+	return s
+}
+
+// Balance returns the account balance (GET /finance/balance): the cheapest call to check a key.
+func (c *AsaasClient) Balance() (float64, error) {
+	var out struct {
+		Balance float64 `json:"balance"`
+	}
+	err := c.do("GET", "/finance/balance", nil, &out)
+	return out.Balance, err
+}
+
+// AccountName returns the commercial name of the account (best effort, "" when not available).
+func (c *AsaasClient) AccountName() string {
+	var out struct {
+		CompanyName string `json:"companyName"`
+		Name        string `json:"name"`
+	}
+	if c.do("GET", "/myAccount/commercialInfo", nil, &out) != nil {
+		return ""
+	}
+	if out.CompanyName != "" {
+		return out.CompanyName
+	}
+	return out.Name
+}
+
+// Webhook of the Asaas account (API v3 /webhooks).
+type Webhook struct {
+	ID          string   `json:"id,omitempty"`
+	Name        string   `json:"name"`
+	URL         string   `json:"url"`
+	Email       string   `json:"email"`
+	Enabled     bool     `json:"enabled"`
+	Interrupted bool     `json:"interrupted"`
+	APIVersion  int      `json:"apiVersion,omitempty"`
+	AuthToken   string   `json:"authToken,omitempty"`
+	SendType    string   `json:"sendType"`
+	Events      []string `json:"events"`
+}
+
+func (c *AsaasClient) ListWebhooks() ([]Webhook, error) {
+	var out struct {
+		Data []Webhook `json:"data"`
+	}
+	err := c.do("GET", "/webhooks", nil, &out)
+	return out.Data, err
+}
+
+// SaveWebhook creates the webhook, or updates it when w.ID is set.
+func (c *AsaasClient) SaveWebhook(w Webhook) (*Webhook, error) {
+	id := w.ID
+	w.ID = ""
+	var out Webhook
+	var err error
+	if id == "" {
+		err = c.do("POST", "/webhooks", w, &out)
+	} else {
+		err = c.do("PUT", "/webhooks/"+id, w, &out)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 type CustomerRequest struct {
@@ -97,14 +264,14 @@ func (c *AsaasClient) CreateCustomer(req CustomerRequest) (string, error) {
 		return "", err
 	}
 
-	reqHttp, err := http.NewRequest("POST", fmt.Sprintf("%s/customers", apiBase()), bytes.NewBuffer(body))
+	reqHttp, err := http.NewRequest("POST", fmt.Sprintf("%s/customers", c.base()), bytes.NewBuffer(body))
 	if err != nil {
 		return "", err
 	}
 
 	c.setHeaders(reqHttp)
 
-	client := &http.Client{}
+	client := httpClient
 	resp, err := client.Do(reqHttp)
 	if err != nil {
 		return "", err
@@ -131,14 +298,14 @@ func (c *AsaasClient) UpdateCustomer(customerID string, req CustomerRequest) err
 		return err
 	}
 
-	reqHttp, err := http.NewRequest("POST", fmt.Sprintf("%s/customers/%s", apiBase(), customerID), bytes.NewBuffer(body))
+	reqHttp, err := http.NewRequest("POST", fmt.Sprintf("%s/customers/%s", c.base(), customerID), bytes.NewBuffer(body))
 	if err != nil {
 		return err
 	}
 
 	c.setHeaders(reqHttp)
 
-	client := &http.Client{}
+	client := httpClient
 	resp, err := client.Do(reqHttp)
 	if err != nil {
 		return err
@@ -160,14 +327,14 @@ func (c *AsaasClient) CreatePayment(req PaymentRequest) (*PaymentResponse, error
 		return nil, err
 	}
 
-	reqHttp, err := http.NewRequest("POST", fmt.Sprintf("%s/payments", apiBase()), bytes.NewBuffer(body))
+	reqHttp, err := http.NewRequest("POST", fmt.Sprintf("%s/payments", c.base()), bytes.NewBuffer(body))
 	if err != nil {
 		return nil, err
 	}
 
 	c.setHeaders(reqHttp)
 
-	client := &http.Client{}
+	client := httpClient
 	resp, err := client.Do(reqHttp)
 	if err != nil {
 		return nil, err
@@ -224,14 +391,14 @@ func (c *AsaasClient) CreateSubscription(req SubscriptionRequest) (*Subscription
 		return nil, err
 	}
 
-	reqHttp, err := http.NewRequest("POST", fmt.Sprintf("%s/subscriptions", apiBase()), bytes.NewBuffer(body))
+	reqHttp, err := http.NewRequest("POST", fmt.Sprintf("%s/subscriptions", c.base()), bytes.NewBuffer(body))
 	if err != nil {
 		return nil, err
 	}
 
 	c.setHeaders(reqHttp)
 
-	client := &http.Client{}
+	client := httpClient
 	resp, err := client.Do(reqHttp)
 	if err != nil {
 		return nil, err
@@ -253,14 +420,14 @@ func (c *AsaasClient) CreateSubscription(req SubscriptionRequest) (*Subscription
 }
 
 func (c *AsaasClient) GetSubscription(id string) (*SubscriptionResponse, error) {
-	reqHttp, err := http.NewRequest("GET", fmt.Sprintf("%s/subscriptions/%s", apiBase(), id), nil)
+	reqHttp, err := http.NewRequest("GET", fmt.Sprintf("%s/subscriptions/%s", c.base(), id), nil)
 	if err != nil {
 		return nil, err
 	}
 
 	c.setHeaders(reqHttp)
 
-	client := &http.Client{}
+	client := httpClient
 	resp, err := client.Do(reqHttp)
 	if err != nil {
 		return nil, err
@@ -281,37 +448,18 @@ func (c *AsaasClient) GetSubscription(id string) (*SubscriptionResponse, error) 
 }
 
 func (c *AsaasClient) DeleteSubscription(id string) error {
-	reqHttp, err := http.NewRequest("DELETE", fmt.Sprintf("%s/subscriptions/%s", apiBase(), id), nil)
-	if err != nil {
-		return err
-	}
-
-	c.setHeaders(reqHttp)
-
-	client := &http.Client{}
-	resp, err := client.Do(reqHttp)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	respBody, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("failed to delete subscription: %s", string(respBody))
-	}
-
-	return nil
+	return c.do("DELETE", "/subscriptions/"+id, nil, nil)
 }
 
 func (c *AsaasClient) ListSubscriptionPayments(subscriptionId string) ([]PaymentResponse, error) {
-	reqHttp, err := http.NewRequest("GET", fmt.Sprintf("%s/subscriptions/%s/payments", apiBase(), subscriptionId), nil)
+	reqHttp, err := http.NewRequest("GET", fmt.Sprintf("%s/subscriptions/%s/payments", c.base(), subscriptionId), nil)
 	if err != nil {
 		return nil, err
 	}
 
 	c.setHeaders(reqHttp)
 
-	client := &http.Client{}
+	client := httpClient
 	resp, err := client.Do(reqHttp)
 	if err != nil {
 		return nil, err
@@ -336,14 +484,14 @@ func (c *AsaasClient) ListSubscriptionPayments(subscriptionId string) ([]Payment
 }
 
 func (c *AsaasClient) GetPixQrCode(paymentId string) (string, string, error) {
-	reqHttp, err := http.NewRequest("GET", fmt.Sprintf("%s/payments/%s/pixQrCode", apiBase(), paymentId), nil)
+	reqHttp, err := http.NewRequest("GET", fmt.Sprintf("%s/payments/%s/pixQrCode", c.base(), paymentId), nil)
 	if err != nil {
 		return "", "", err
 	}
 
 	c.setHeaders(reqHttp)
 
-	client := &http.Client{}
+	client := httpClient
 	resp, err := client.Do(reqHttp)
 	if err != nil {
 		return "", "", err

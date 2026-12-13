@@ -48,6 +48,8 @@ func setupRomsTestDB(t *testing.T) {
 		&models.GoogleDriveConfig{},
 		&models.RomItem{},
 		&models.RomSource{},
+		&models.BotSetting{},
+		&models.PaymentEvent{},
 	)
 	if err != nil {
 		t.Fatalf("Failed to automigrate: %v", err)

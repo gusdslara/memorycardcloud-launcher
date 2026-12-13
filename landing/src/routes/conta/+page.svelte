@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { session, restore, loadMe, listSaves, deleteSave, logout, formatBytes, type CloudSave } from "$lib/session";
+  import { api, session, restore, loadMe, listSaves, deleteSave, logout, formatBytes, type CloudSave } from "$lib/session";
   import { getUsage, downloadBackup, type BackupUsage } from "$lib/backups";
   import { APP_PLANS_LINK } from "$lib/plans";
   import UsageBar from "$lib/components/UsageBar.svelte";
@@ -42,6 +42,26 @@
   const used = $derived(saves.reduce((n, s) => n + (s.size || 0), 0) || user?.current_usage || 0);
   const limit = $derived(usage?.limit || user?.storage_limit || 0);
   const unlimited = $derived(!!user?.is_admin || limit >= 10 * 2 ** 40);
+  const renews = $derived(!!user?.asaas_subscription_id && !user?.subscription_canceled_at);
+  let confirmCancel = $state(false);
+  let canceling = $state(false);
+  let cancelMsg = $state<{ ok: boolean; text: string } | null>(null);
+
+  async function cancelRenewal() {
+    canceling = true;
+    cancelMsg = null;
+    try {
+      await api("/subscription", { method: "DELETE" });
+      await loadMe();
+      confirmCancel = false;
+      cancelMsg = { ok: true, text: "Renovação cancelada. Seu plano continua até a data já paga." };
+    } catch (e) {
+      cancelMsg = { ok: false, text: (e as Error).message };
+    } finally {
+      canceling = false;
+    }
+  }
+
   const PLAN_LABEL: Record<string, string> = { silver: "Silver", gold: "Gold", diamond: "Diamante", exclusive: "Exclusive" };
   const planName = $derived(
     !active ? "Sem assinatura" : PLAN_LABEL[user?.subscription_plan ?? ""] ?? (user?.subscription_plan || "Ativo"),
@@ -134,12 +154,27 @@
           {#if user.roms_access || user.is_admin}<span class="badge">biblioteca liberada</span>{/if}
         </p>
         {#if active && user.subscription_expires_at}
-          <p class="muted small">Renova em {new Date(user.subscription_expires_at).toLocaleDateString("pt-BR")}</p>
+          <p class="muted small">
+            {renews ? "Renova em" : "Renovação cancelada: vale até"} {new Date(user.subscription_expires_at).toLocaleDateString("pt-BR")}
+          </p>
         {/if}
         {#if !user.is_admin}
           <div class="cluster">
             <a class="btn {active ? 'btn-quiet' : 'btn-primary'} btn-sm" href={active ? APP_PLANS_LINK : "/planos/"}>{active ? "Mudar de plano no app" : "Ver planos"}</a>
+            {#if active && renews && !confirmCancel}
+              <button class="btn btn-danger-quiet btn-sm" onclick={() => (confirmCancel = true)}>Cancelar renovação</button>
+            {/if}
           </div>
+          {#if confirmCancel}
+            <div class="notice notice-warn stack-sm" role="alert">
+              <p class="small">A cobrança para e o plano continua até a data já paga. Depois disso, a conta volta para o espaço grátis.</p>
+              <div class="cluster">
+                <button class="btn btn-danger btn-sm" disabled={canceling} onclick={cancelRenewal}>{canceling ? "Cancelando…" : "Sim, cancelar"}</button>
+                <button class="btn btn-ghost btn-sm" disabled={canceling} onclick={() => (confirmCancel = false)}>Manter assinatura</button>
+              </div>
+            </div>
+          {/if}
+          {#if cancelMsg}<p class="notice {cancelMsg.ok ? 'notice-success' : 'notice-danger'} small" role="status">{cancelMsg.text}</p>{/if}
         {/if}
       </section>
 

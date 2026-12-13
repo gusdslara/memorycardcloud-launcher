@@ -187,6 +187,32 @@
       "cloudSubtitle": "Mensal ou anual (2 meses grátis).",
       "short": "Sem anúncios para sempre",
       "includedLifetime": "Inclui Sem anúncios para sempre"
+    },
+    "checkout": {
+      "yourPlan": "Seu plano: {plan}",
+      "renewsOn": "Renova em {date}.",
+      "endsOn": "Renovação cancelada: vale até {date}.",
+      "cancel": "Cancelar renovação",
+      "cancelConfirm": "A cobrança para e o plano continua até {date}. Depois disso, a conta volta para o espaço grátis.",
+      "cancelYes": "Sim, cancelar",
+      "cancelNo": "Manter assinatura",
+      "canceled": "Renovação cancelada. Seu plano continua até {date}.",
+      "method": "Forma de pagamento",
+      "cardOrBoleto": "Cartão ou boleto",
+      "loginRequired": "Entre na sua conta para assinar: o plano fica ligado à sua conta.",
+      "payTitle": "Pague para ativar o {plan}",
+      "pixAlt": "QR code do PIX",
+      "pixHint": "Abra o app do seu banco, escolha PIX e leia o QR code, ou copie o código abaixo.",
+      "pixCode": "Código PIX copia e cola",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "opened": "Abrimos a página de pagamento do Asaas no navegador. Pague por cartão ou boleto por lá.",
+      "openInvoice": "Abrir página de pagamento",
+      "waiting": "Aguardando a confirmação do pagamento. O plano ativa sozinho, pode deixar esta janela aberta.",
+      "back": "Voltar",
+      "doneTitle": "{plan} ativado!",
+      "doneText": "Pagamento confirmado. Seu backup na nuvem já está liberado e os anúncios saíram para sempre.",
+      "finish": "Concluir"
     }
   },
   "platforms": {

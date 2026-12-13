@@ -13,6 +13,7 @@
   import AdminScrapeBots from "$lib/components/AdminScrapeBots.svelte";
   import AdminAIReview from "$lib/components/AdminAIReview.svelte";
   import AdminWebPortsAI from "$lib/components/AdminWebPortsAI.svelte";
+  import AdminPayments from "$lib/components/AdminPayments.svelte";
   import ManualPortForm from "$lib/components/ManualPortForm.svelte";
   import AdminPortHunter from "$lib/components/AdminPortHunter.svelte";
   import AdminGameRequests from "$lib/components/AdminGameRequests.svelte";
@@ -21,9 +22,10 @@
   import ConfirmHost from "$lib/components/ConfirmHost.svelte";
   import { confirmDialog } from "$lib/confirm";
 
-  type AdminTab = "usuarios" | "roms" | "jogos" | "app" | "ports" | "cacador" | "novidades" | "comentarios" | "robos" | "discover" | "cadastro" | "ports-build" | "art" | "media" | "ia" | "ia-webports";
+  type AdminTab = "usuarios" | "roms" | "jogos" | "app" | "ports" | "cacador" | "novidades" | "comentarios" | "robos" | "discover" | "cadastro" | "ports-build" | "art" | "media" | "ia" | "ia-webports" | "pagamentos";
   const TABS: { id: AdminTab; label: string }[] = [
     { id: "usuarios", label: "Usuários" },
+    { id: "pagamentos", label: "Pagamentos (Asaas)" },
     { id: "roms", label: "Biblioteca de ROMs" },
     { id: "jogos", label: "Jogos nativos" },
     { id: "app", label: "Builds do app" },
@@ -216,6 +218,8 @@
       <p class="muted lead">Jogos novos que o app mostra no modal e na notificação de todos. Ajuste o anúncio, a capa e a visibilidade de cada novidade.</p>
     {:else if adminTab === "comentarios"}
       <p class="muted lead">Comentários mais recentes de todos os ports, para moderar.</p>
+    {:else if adminTab === "pagamentos"}
+      <p class="muted lead">Conecte sua conta do Asaas para cobrar os planos de nuvem e o "Sem anúncios para sempre". A chave fica só no servidor.</p>
     {:else if adminTab === "ia-webports"}
       <p class="muted lead">A IA (o mesmo provedor da Revisão por IA) lê o repositório e a página de cada web port e decide se é port de verdade do jogo ou remake, clone ou réplica de fã. O que não for port some do site e do app na hora.</p>
     {:else if adminTab === "ia"}
@@ -272,6 +276,8 @@
     <AdminAIReview />
   {:else if adminTab === "ia-webports"}
     <AdminWebPortsAI />
+  {:else if adminTab === "pagamentos"}
+    <AdminPayments />
   {:else if ["robos", "discover", "ports-build", "art", "media"].includes(adminTab)}
     {#key adminTab}<AdminScrapeBots robot={adminTab === "ports-build" ? "ports" : adminTab} />{/key}
   {:else if cfg}

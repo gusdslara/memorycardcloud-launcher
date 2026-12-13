@@ -131,7 +131,7 @@ func TestAdFreeWebhookFindsTheUserByReference(t *testing.T) {
 
 func TestCloudPlanFirstPaymentGrantsAdFreeForever(t *testing.T) {
 	app := setupPurchasesApp(t)
-	u := models.User{Email: "sub@example.com", AsaasCustomerID: "cus_s", SubscriptionPlan: "none", SubscriptionStatus: "inactive"}
+	u := models.User{Email: "sub@example.com", AsaasCustomerID: "cus_s", AsaasSubscriptionID: "sub_1", SubscriptionPlan: "none", SubscriptionStatus: "inactive"}
 	database.DB.Create(&u)
 	webhook(t, app, "PAYMENT_CONFIRMED", "pay_s1", "cus_s", "sub_1", "", "Subscription silver monthly - MemoryCard.cloud", 15)
 	got := reload(t, u.ID)
@@ -148,11 +148,18 @@ func TestCloudPlanFirstPaymentGrantsAdFreeForever(t *testing.T) {
 		t.Fatalf("renewal replaced the granting payment: %s", got.AdFreePaymentID)
 	}
 
-	// Cancel: the plan goes, "Sem anúncios para sempre" stays.
-	webhook(t, app, "SUBSCRIPTION_DELETED", "", "cus_s", "sub_1", "", "", 0)
+	// Cancel: the renewal stops, the paid time stays; after it (+grace) the plan goes, ad-free stays.
+	subscriptionEvent(t, app, "SUBSCRIPTION_DELETED", "sub_1")
+	got = reload(t, u.ID)
+	if got.SubscriptionStatus != "active" || got.SubscriptionCanceledAt == nil || got.AsaasSubscriptionID != "" {
+		t.Fatalf("after cancel: status=%s canceled=%v sub=%q", got.SubscriptionStatus, got.SubscriptionCanceledAt, got.AsaasSubscriptionID)
+	}
+	if n := ExpireOverduePlans(got.SubscriptionExpiresAt.Add(models.AdFreeGracePeriod + time.Hour)); n != 1 {
+		t.Fatalf("expired plans: %d", n)
+	}
 	got = reload(t, u.ID)
 	if got.SubscriptionStatus != "inactive" || !got.AdFreeLifetime || !got.AdFree {
-		t.Fatalf("after cancel: status=%s lifetime=%v", got.SubscriptionStatus, got.AdFreeLifetime)
+		t.Fatalf("after expiry: status=%s lifetime=%v", got.SubscriptionStatus, got.AdFreeLifetime)
 	}
 
 	// Refund of a later renewal does not revoke it.
@@ -288,9 +295,13 @@ func TestAdFreeOfferPrice(t *testing.T) {
 
 // fakeAsaas records the requests the backend makes to Asaas.
 type fakeAsaas struct {
-	mu       sync.Mutex
-	payments []map[string]any
-	customer map[string]any
+	mu            sync.Mutex
+	payments      []map[string]any
+	customer      map[string]any
+	subscriptions []map[string]any
+	deleted       []string
+	webhooks      []map[string]any
+	rejectKey     bool
 }
 
 func (f *fakeAsaas) serve(t *testing.T) *httptest.Server {
@@ -301,7 +312,41 @@ func (f *fakeAsaas) serve(t *testing.T) *httptest.Server {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
+		if f.rejectKey {
+			w.WriteHeader(401)
+			_, _ = w.Write([]byte(`{"errors":[{"description":"Chave inválida"}]}`))
+			return
+		}
 		switch {
+		case r.Method == "GET" && r.URL.Path == "/finance/balance":
+			_, _ = w.Write([]byte(`{"balance":12.5}`))
+		case r.Method == "GET" && r.URL.Path == "/myAccount/commercialInfo":
+			_, _ = w.Write([]byte(`{"companyName":"Loja Teste"}`))
+		case r.Method == "GET" && r.URL.Path == "/webhooks":
+			b, _ := json.Marshal(map[string]any{"data": f.webhooks})
+			_, _ = w.Write(b)
+		case r.Method == "POST" && r.URL.Path == "/webhooks":
+			body["id"] = "wh_" + strconv.Itoa(len(f.webhooks)+1)
+			f.webhooks = append(f.webhooks, body)
+			b, _ := json.Marshal(body)
+			_, _ = w.Write(b)
+		case r.Method == "PUT" && strings.HasPrefix(r.URL.Path, "/webhooks/"):
+			body["id"] = strings.TrimPrefix(r.URL.Path, "/webhooks/")
+			f.webhooks[0] = body
+			b, _ := json.Marshal(body)
+			_, _ = w.Write(b)
+		case r.Method == "POST" && r.URL.Path == "/subscriptions":
+			f.subscriptions = append(f.subscriptions, body)
+			id := "sub_" + strconv.Itoa(len(f.subscriptions))
+			_, _ = w.Write([]byte(`{"id":"` + id + `","status":"ACTIVE"}`))
+		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/subscriptions/") && strings.HasSuffix(r.URL.Path, "/payments"):
+			id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/subscriptions/"), "/payments")
+			_, _ = w.Write([]byte(`{"data":[{"id":"pay_` + id + `","status":"PENDING","invoiceUrl":"https://asaas.test/i/` + id + `"}]}`))
+		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/subscriptions/"):
+			f.deleted = append(f.deleted, strings.TrimPrefix(r.URL.Path, "/subscriptions/"))
+			_, _ = w.Write([]byte(`{"deleted":true}`))
+		case r.Method == "PUT" && strings.HasPrefix(r.URL.Path, "/customers/"):
+			_, _ = w.Write([]byte(`{}`))
 		case r.Method == "POST" && r.URL.Path == "/customers":
 			f.customer = body
 			_, _ = w.Write([]byte(`{"id":"cus_new"}`))

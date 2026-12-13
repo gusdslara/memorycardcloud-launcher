@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { createEventDispatcher, onMount } from "svelte";
+    import { createEventDispatcher, onDestroy, onMount, tick } from "svelte";
     import type { ComponentType } from "svelte";
     import { t } from "svelte-i18n";
     import { fly, fade } from "svelte/transition";
@@ -19,7 +19,13 @@
         ArrowRight,
         Infinity as InfinityIcon,
         ExternalLink,
+        Copy,
+        QrCode,
+        CreditCard,
+        CheckCircle2,
+        ArrowLeft,
     } from "lucide-svelte";
+    import SubscriptionStatusCard from "./SubscriptionStatusCard.svelte";
     import { auth, isAdFree } from "$lib/stores/auth";
     import { API_BASE_URL } from "$lib/config";
     import { customFetch } from "$lib/services/api";
@@ -96,9 +102,14 @@
     $: {
         if (apiPlans.length > 0 && PLAN_UI) {
             const tiers = ["silver", "gold", "diamond"];
-            const currentPlanIndex = $auth.user?.subscription_plan
-                ? tiers.indexOf($auth.user.subscription_plan)
-                : -1;
+            // Only a plan that is active and still renewing hides itself and the lower ones (after a cancel,
+            // or with a plan granted by the admin, every plan can be bought).
+            const u = $auth.user as any;
+            const renews = u?.renews ?? (!!u?.asaas_subscription_id && !u?.subscription_canceled_at);
+            const currentPlanIndex =
+                u?.subscription_status === "active" && renews && u?.subscription_plan
+                    ? tiers.indexOf(u.subscription_plan)
+                    : -1;
 
             const relevantPlans = apiPlans.filter((p) => {
                 const planIndex = tiers.indexOf(p.tier);
@@ -165,6 +176,7 @@
         dispatch("close");
         isOpen = false;
         errorMessage = "";
+        resetCheckout();
         adFreeError = "";
         adFreeOpened = false;
     }
@@ -265,22 +277,123 @@
         });
     }
 
+    // ---- Cloud plan checkout (POST /api/subscription) ----
+    type PayMethod = "PIX" | "UNDEFINED"; // UNDEFINED: card or boleto on the Asaas page
+    let payMethod: PayMethod = "PIX";
+    interface Checkout {
+        tier: string;
+        name: string;
+        period: string;
+        value: number;
+        pixImage: string;
+        pixCode: string;
+        invoiceUrl: string;
+        startExpires: string | null;
+        startPlan: string;
+    }
+    let checkout: Checkout | null = null;
+    let checkoutDone = false;
+    let pixCopied = false;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let checkoutEl: HTMLElement | null = null;
+
+    function stopPolling() {
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = null;
+    }
+    function resetCheckout() {
+        stopPolling();
+        checkout = null;
+        checkoutDone = false;
+        pixCopied = false;
+    }
+    onDestroy(stopPolling);
+
+    // The webhook confirms the payment and the backend pushes an "update" (SSE); polling is the fallback.
+    $: if (checkout && !checkoutDone) {
+        const u = $auth.user as any;
+        if (
+            u?.subscription_status === "active" &&
+            u?.subscription_plan === checkout.tier &&
+            ((u?.subscription_expires_at ?? null) !== checkout.startExpires || checkout.startPlan !== checkout.tier)
+        ) {
+            checkoutDone = true;
+            stopPolling();
+        }
+    }
+
     async function handleSubscribe() {
-        if (!$auth.token) return;
-
-        isLoading = true;
         errorMessage = "";
-
+        if (!$auth.token) {
+            errorMessage = $t("plans.checkout.loginRequired");
+            return;
+        }
+        if (needCpf && !cpfValid) {
+            errorMessage = $t("plans.adFree.cpfHint");
+            return;
+        }
+        isLoading = true;
         try {
-            const url = `https://memorycard.cloud?plan=${selectedTier}&period=${billingCycle}`;
-            console.log("Opening subscription URL:", url);
-            await openUrl(url);
-            close();
+            const body: Record<string, string> = { tier: selectedTier, period: billingCycle, billingType: payMethod };
+            if (cpfDigits) body.cpfCnpj = cpfDigits;
+            if ($auth.user?.name) body.name = $auth.user.name;
+            const res = await customFetch(`${API_BASE_URL}/subscription`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 422 && data?.code === "cpf_required") {
+                needCpf = true;
+                errorMessage = data.message || $t("plans.adFree.cpfHint");
+                return;
+            }
+            if (!res.ok) throw new Error(data?.message || res.statusText);
+
+            const u = $auth.user as any;
+            checkout = {
+                tier: selectedTier,
+                name: selectedPlanData?.name || selectedTier,
+                period: billingCycle,
+                value: typeof data.value === "number" ? data.value : selectedPlanData ? planPrice(selectedPlanData, billingCycle) : 0,
+                pixImage: data.pix_image || "",
+                pixCode: data.pix_qrcode || "",
+                invoiceUrl: data.invoice_url || "",
+                startExpires: u?.subscription_expires_at ?? null,
+                startPlan: u?.subscription_status === "active" ? u?.subscription_plan ?? "" : "",
+            };
+            if (data.is_promo) {
+                await auth.checkSubscription().catch(() => {});
+                checkoutDone = true;
+                return;
+            }
+            // On phones the checkout sits below the plan list: bring it into view.
+            await tick();
+            const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+            checkoutEl?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+            // Card/boleto (or PIX without QR code): the Asaas payment page.
+            if (!checkout.pixCode && checkout.invoiceUrl) await openUrl(checkout.invoiceUrl);
+            stopPolling();
+            pollTimer = setInterval(() => {
+                if (!isOpen || checkoutDone) return stopPolling();
+                auth.checkSubscription().catch(() => {});
+            }, 6000);
         } catch (e: any) {
-            console.error("Failed to open URL", e);
-            errorMessage = $t("app.errors.general");
+            console.error("Subscribe failed", e);
+            errorMessage = e?.message || $t("app.errors.general");
         } finally {
             isLoading = false;
+        }
+    }
+
+    async function copyPix() {
+        if (!checkout?.pixCode) return;
+        try {
+            await navigator.clipboard.writeText(checkout.pixCode);
+            pixCopied = true;
+            setTimeout(() => (pixCopied = false), 2500);
+        } catch {
+            pixCopied = false;
         }
     }
 
@@ -341,6 +454,7 @@
                         <p class="text-muted max-w-md text-sm">
                             {$t("plans.diamondMessage")}
                         </p>
+                        <div class="w-full max-w-sm text-left"><SubscriptionStatusCard /></div>
                     {:else if errorMessage}
                         <div class="w-14 h-14 rounded-lg bg-warn-bg flex items-center justify-center text-warn">
                             <AlertTriangle class="w-7 h-7" />
@@ -362,11 +476,13 @@
                 <div class="flex-1 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
                     <!-- LEFT COLUMN: Controls -->
                     <div
-                        class="w-full md:w-2/5 bg-night/60 p-5 md:p-7 flex flex-col border-b md:border-b-0 md:border-r border-rule md:overflow-y-auto gap-5"
+                        class="w-full md:w-2/5 bg-night/60 p-5 md:p-7 flex flex-col [&>*]:shrink-0 border-b md:border-b-0 md:border-r border-rule md:overflow-y-auto gap-5"
                     >
                         <h2 id="plans-modal-title" class="text-2xl font-display font-bold text-ink pr-8">
                             {$t("plans.title")}
                         </h2>
+
+                        <SubscriptionStatusCard />
 
                         <!-- "Sem anúncios para sempre": one-time support, sold apart from the cloud plans -->
                         {#if !ownsAdFree}
@@ -494,7 +610,79 @@
                     <div
                         class="w-full md:w-3/5 p-5 md:p-8 flex flex-col bg-panel md:overflow-y-auto"
                     >
-                        {#if selectedTier === "adfree" && !ownsAdFree}
+                        {#if checkout}
+                            <div class="flex-1 flex flex-col justify-center items-start gap-4 scroll-mt-4" aria-live="polite" bind:this={checkoutEl}>
+                                {#if checkoutDone}
+                                    <div class="w-14 h-14 rounded-lg bg-success-bg flex items-center justify-center text-success">
+                                        <CheckCircle2 class="w-7 h-7" />
+                                    </div>
+                                    <h2 class="text-2xl md:text-3xl font-display font-bold text-ink tracking-tight">
+                                        {$t("plans.checkout.doneTitle", { values: { plan: checkout.name } })}
+                                    </h2>
+                                    <p class="text-ink-2 text-sm max-w-md">{$t("plans.checkout.doneText")}</p>
+                                    <Button variant="primary" size="lg" on:click={close}>{$t("plans.checkout.finish")}</Button>
+                                {:else}
+                                    <button type="button" class="btn btn-ghost btn-sm -ml-2" on:click={resetCheckout}>
+                                        <ArrowLeft class="w-4 h-4" />
+                                        {$t("plans.checkout.back")}
+                                    </button>
+                                    <div class="space-y-1">
+                                        <h2 class="text-2xl md:text-3xl font-display font-bold text-ink tracking-tight">
+                                            {$t("plans.checkout.payTitle", { values: { plan: checkout.name } })}
+                                        </h2>
+                                        <p class="text-ink-2 text-sm">
+                                            {formatPrice(checkout.value)}
+                                            {checkout.period === "monthly" ? $t("plans.perMonth") : $t("plans.perYear")}
+                                        </p>
+                                    </div>
+
+                                    {#if checkout.pixCode}
+                                        <div class="w-full flex flex-col sm:flex-row items-center sm:items-start gap-4">
+                                            {#if checkout.pixImage}
+                                                <img
+                                                    src={`data:image/png;base64,${checkout.pixImage}`}
+                                                    alt={$t("plans.checkout.pixAlt")}
+                                                    class="w-44 h-44 rounded-md bg-white p-2 shrink-0"
+                                                    width="176"
+                                                    height="176"
+                                                />
+                                            {/if}
+                                            <div class="w-full min-w-0 space-y-2">
+                                                <p class="text-xs text-muted">{$t("plans.checkout.pixHint")}</p>
+                                                <div class="flex gap-2">
+                                                    <input
+                                                        class="bg-night text-ink text-xs rounded-md block w-full min-w-0 h-11 px-3 border border-rule font-mono"
+                                                        readonly
+                                                        value={checkout.pixCode}
+                                                        aria-label={$t("plans.checkout.pixCode")}
+                                                        on:focus={(e) => e.currentTarget.select()}
+                                                    />
+                                                    <Button variant="quiet" size="md" icon={pixCopied ? Check : Copy} on:click={copyPix}>
+                                                        {pixCopied ? $t("plans.checkout.copied") : $t("plans.checkout.copy")}
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {:else}
+                                        <div class="notice notice-success w-full" role="status">
+                                            <ExternalLink class="w-4 h-4 shrink-0 mt-0.5" />
+                                            <span>{$t("plans.checkout.opened")}</span>
+                                        </div>
+                                    {/if}
+
+                                    {#if checkout.invoiceUrl}
+                                        <Button variant="quiet" size="md" icon={ExternalLink} on:click={() => openUrl(checkout?.invoiceUrl ?? "")}>
+                                            {$t("plans.checkout.openInvoice")}
+                                        </Button>
+                                    {/if}
+
+                                    <p class="flex items-center gap-2 text-xs text-muted">
+                                        <Loader2 class="w-4 h-4 animate-spin text-action shrink-0" />
+                                        {$t("plans.checkout.waiting")}
+                                    </p>
+                                {/if}
+                            </div>
+                        {:else if selectedTier === "adfree" && !ownsAdFree}
                             <div class="flex-1 flex flex-col justify-center items-start gap-4 md:gap-5">
                                 <div class="hidden md:block">
                                     <Badge variant="action" icon={InfinityIcon}>
@@ -663,7 +851,7 @@
                                                     {formatPrice(basePrice * (1 - discount / 100))}
                                                 </span>
                                                 <span class="text-sm text-muted font-medium">
-                                                    / {billingCycle === "monthly"
+                                                    {billingCycle === "monthly"
                                                         ? $t("plans.perMonth")
                                                         : $t("plans.perYear")}
                                                 </span>
@@ -694,6 +882,36 @@
                                     </ul>
                                 </div>
 
+                                {#if !(isPromoActive(selectedPlanData) && billingCycle === "monthly")}
+                                    <div class="w-full space-y-1.5">
+                                        <span class="block text-xs font-semibold text-ink-2">{$t("plans.checkout.method")}</span>
+                                        <Segmented ariaLabel={$t("plans.checkout.method")} class="w-full">
+                                            <Chip active={payMethod === "PIX"} icon={QrCode} class="flex-1 justify-center" on:click={() => (payMethod = "PIX")}>
+                                                PIX
+                                            </Chip>
+                                            <Chip active={payMethod === "UNDEFINED"} icon={CreditCard} class="flex-1 justify-center" on:click={() => (payMethod = "UNDEFINED")}>
+                                                {$t("plans.checkout.cardOrBoleto")}
+                                            </Chip>
+                                        </Segmented>
+                                    </div>
+                                {/if}
+
+                                {#if needCpf}
+                                    <label class="w-full max-w-xs space-y-1.5" for="plan-cpf">
+                                        <span class="block text-xs font-semibold text-ink-2">{$t("plans.adFree.cpfLabel")}</span>
+                                        <input
+                                            id="plan-cpf"
+                                            class="bg-night text-ink placeholder-muted text-sm rounded-md block w-full h-11 px-3 border border-rule focus:outline-none focus:border-action focus-visible:ring-2 focus-visible:ring-action/40"
+                                            inputmode="numeric"
+                                            autocomplete="off"
+                                            placeholder="000.000.000-00"
+                                            bind:value={cpf}
+                                            aria-describedby="plan-cpf-hint"
+                                        />
+                                        <span id="plan-cpf-hint" class="block text-xs text-muted">{$t("plans.adFree.cpfHint")}</span>
+                                    </label>
+                                {/if}
+
                                 {#if errorMessage}
                                     <div class="notice notice-danger w-full" role="alert">
                                         <AlertCircle class="w-4 h-4 shrink-0 mt-0.5" />
@@ -707,7 +925,7 @@
                                         size="lg"
                                         block
                                         loading={isLoading}
-                                        disabled={isLoading}
+                                        disabled={isLoading || (needCpf && !cpfValid)}
                                         iconRight={ArrowRight}
                                         on:click={handleSubscribe}
                                     >

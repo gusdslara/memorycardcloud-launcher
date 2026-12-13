@@ -167,11 +167,10 @@ func PurchaseAdFree(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"code": "already_ad_free", "message": "Sua conta já está sem anúncios para sempre.", "ad_free": true})
 	}
 
-	apiKey := os.Getenv("ASAAS_API_KEY")
-	if apiKey == "" {
-		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"message": "Payment gateway not configured"})
+	asaas, ok := asaasClient()
+	if !ok {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"message": "Pagamentos ainda não configurados"})
 	}
-	asaas := payment.NewAsaasClient(apiKey)
 
 	// Keep the profile up to date with what the payer typed.
 	profile := map[string]any{}

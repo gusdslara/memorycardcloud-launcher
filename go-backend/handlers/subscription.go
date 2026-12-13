@@ -1,8 +1,11 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
+	"math"
 	"os"
+	"strings"
 	"time"
 
 	"go-backend/database"
@@ -39,36 +42,43 @@ func GetSubscription(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(fiber.Map{
-		"subscription_status":     user.SubscriptionStatus,
-		"subscription_plan":       user.SubscriptionPlan,
-		"subscription_expires_at": user.SubscriptionExpiresAt,
-		"ad_free":                 user.AdFree,
-		"ad_free_lifetime":        user.AdFreeLifetime,
+		"subscription_status":      user.SubscriptionStatus,
+		"subscription_plan":        user.SubscriptionPlan,
+		"subscription_expires_at":  user.SubscriptionExpiresAt,
+		"ad_free":                  user.AdFree,
+		"ad_free_lifetime":         user.AdFreeLifetime,
+		"subscription_canceled_at": user.SubscriptionCanceledAt,
+		"renews":                   user.AsaasSubscriptionID != "" && user.SubscriptionCanceledAt == nil,
 	})
 }
 
-// Subscribe handles the subscription process (Asaas Integration)
+// Subscribe: POST /api/subscription (auth) {tier, period, billingType, cpfCnpj?, name?, ...}.
+// Creates the Asaas subscription and returns the first charge: PIX QR code, or the invoice page where
+// the payer chooses card or boleto (billingType UNDEFINED). The webhook activates the plan when it is paid.
 func Subscribe(c *fiber.Ctx) error {
 	type SubscribeRequest struct {
-		Tier             string              `json:"tier"`
-		Period           string              `json:"period"`
-		BillingType      string              `json:"billingType"`
-		CpfCnpj          string              `json:"cpfCnpj"`
-		Name             string              `json:"name"`
-		MobilePhone      string              `json:"mobilePhone"` // Added for Payer Details
-		PostalCode       string              `json:"postalCode"`
-		AddressNumber    string              `json:"addressNumber"`
-		CreditCard       *payment.CreditCard `json:"creditCard,omitempty"`
-		CardHolder       *payment.CardHolder `json:"creditCardHolderInfo,omitempty"`
-		InstallmentCount int                 `json:"installmentCount"`
+		Tier          string              `json:"tier"`
+		Period        string              `json:"period"`
+		BillingType   string              `json:"billingType"`
+		CpfCnpj       string              `json:"cpfCnpj"`
+		Name          string              `json:"name"`
+		MobilePhone   string              `json:"mobilePhone"`
+		PostalCode    string              `json:"postalCode"`
+		AddressNumber string              `json:"addressNumber"`
+		CreditCard    *payment.CreditCard `json:"creditCard,omitempty"`
+		CardHolder    *payment.CardHolder `json:"creditCardHolderInfo,omitempty"`
+	}
+
+	user, err := purchaseUser(c)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"message": "Faça login para continuar"})
 	}
 
 	var req SubscribeRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"message": "Invalid request body"})
 	}
-
-	// Default to Silver Monthly if missing (safeguard)
+	req.Tier = strings.ToLower(strings.TrimSpace(req.Tier))
 	if req.Tier == "" {
 		req.Tier = "silver"
 	}
@@ -77,128 +87,83 @@ func Subscribe(c *fiber.Ctx) error {
 	} else if req.Period != "monthly" && req.Period != "yearly" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"message": "Invalid period"})
 	}
-
-	// Validate Tier
 	// The three storefront cloud plans (exclusive and custom tiers are only granted by the superadmin).
-	validTiers := map[string]bool{"silver": true, "gold": true, "diamond": true}
-	if !validTiers[req.Tier] {
+	if !IsShowcaseTier(req.Tier) {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"message": "Invalid tier"})
 	}
-
-	// Default billing type to PIX if not specified
-	if req.BillingType == "" {
-		req.BillingType = "PIX"
+	req.BillingType = strings.ToUpper(strings.TrimSpace(req.BillingType))
+	switch req.BillingType {
+	case "":
+		req.BillingType = "UNDEFINED"
+	case "UNDEFINED", "PIX", "BOLETO", "CREDIT_CARD":
+	default:
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"message": "Invalid billing type"})
 	}
 
-	tokenString := c.Get("Authorization")
-	if len(tokenString) > 7 && tokenString[:7] == "Bearer " {
-		tokenString = tokenString[7:]
-	}
-
-	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-		return []byte(os.Getenv("JWT_SECRET")), nil
-	})
-
-	if err != nil || !token.Valid {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"message": "Unauthenticated",
-		})
-	}
-
-	claims := token.Claims.(jwt.MapClaims)
-	var user models.User
-	if err := database.DB.Where("id = ?", claims["sub"]).First(&user).Error; err != nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"message": "User not found"})
-	}
-
-	apiKey := os.Getenv("ASAAS_API_KEY")
-	if apiKey == "" {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Payment gateway not configured"})
-	}
-
-	asaas := payment.NewAsaasClient(apiKey)
-
-	// 2. Identify Plan and Amount
 	var plan models.Plan
-	if err := database.DB.Where("tier = ?", req.Tier).First(&plan).Error; err != nil {
+	if err := database.DB.Where("LOWER(tier) = ?", req.Tier).First(&plan).Error; err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"message": "Invalid tier selected"})
 	}
-
-	var amount float64
-	var cycle string
+	// Same price the app and the site show: list price minus the plan's discount for the period.
+	amount, cycle, discount := plan.MonthlyPrice, "MONTHLY", plan.MonthlyDiscount
 	if req.Period == "yearly" {
-		amount = plan.YearlyPrice
-		cycle = "YEARLY"
-	} else {
-		amount = plan.MonthlyPrice
-		cycle = "MONTHLY"
+		amount, cycle, discount = plan.YearlyPrice, "YEARLY", plan.YearlyDiscount
 	}
 
-	// INTERCEPT FREE PROMO: Silver Monthly + is_promo_active
-	fmt.Printf("DEBUG SUBSCRIBE: Tier=%s Period=%s PromoActive=%v\n", plan.Tier, req.Period, plan.IsPromoActive)
-	if plan.Tier == "silver" && req.Period == "monthly" && plan.IsPromoActive {
-		// Verify promo dates if needed
-		isPromoValid := true
-		if plan.PromoEndsAt != nil && *plan.PromoEndsAt != "" {
-			promoEnd, err := time.Parse("2006-01-02", *plan.PromoEndsAt)
-			if err == nil && time.Now().After(promoEnd) {
-				isPromoValid = false
-			}
-		}
+	// Already paying for this same plan and period: nothing to buy.
+	if user.AsaasSubscriptionID != "" && user.SubscriptionCanceledAt == nil && user.HasActiveCloudPlan(time.Now()) &&
+		strings.EqualFold(user.SubscriptionPlan, req.Tier) && user.SubscriptionCycle == req.Period {
+		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"code": "already_subscribed", "message": "Você já assina esse plano."})
+	}
 
-		if isPromoValid {
-			// Grant Free Month directly without Asaas
-			expiration := time.Now().AddDate(0, 1, 0)
-			user.SubscriptionStatus = "active"
-			user.SubscriptionPlan = "silver"
-			user.SubscriptionExpiresAt = &expiration
-			user.StorageLimit = models.GetPlanStorageLimit("silver")
-			database.DB.Save(&user)
-
-			return c.JSON(fiber.Map{
-				"message":         "Free monthly promo applied successfully!",
-				"subscription_id": "promo_free_" + fmt.Sprintf("%d", time.Now().Unix()),
-				"status":          "ACTIVE",
-				"is_promo":        true,
-			})
+	promo := plan.IsPromoActive
+	if promo && plan.PromoEndsAt != nil && *plan.PromoEndsAt != "" {
+		if promoEnd, err := time.Parse("2006-01-02", *plan.PromoEndsAt); err == nil && time.Now().After(promoEnd) {
+			promo = false
 		}
 	}
 
-	// 1. Ensure Customer Exists
-	if user.AsaasCustomerID == "" {
-		// Determine Customer Data: Prioritize Request -> Fallback to User
-		customerName := req.Name
-		if customerName == "" {
-			customerName = user.Email
-		}
+	// Promo prices are never discounted on top (the app hides the discount while the promo runs).
+	if !promo && discount > 0 && discount < 100 {
+		amount = math.Round(amount*float64(100-discount)) / 100
+	}
 
-		customerCpf := req.CpfCnpj
-		if customerCpf == "" {
-			customerCpf = user.CpfCnpj
-		}
-
-		customerPhone := req.MobilePhone
-		if customerPhone == "" {
-			customerPhone = user.MobilePhone
-		}
-
-		customerID, err := asaas.CreateCustomer(payment.CustomerRequest{
-			Name:          customerName,
-			Email:         user.Email,
-			CpfCnpj:       customerCpf,
-			MobilePhone:   customerPhone,
-			PostalCode:    req.PostalCode,
-			AddressNumber: req.AddressNumber,
+	// Free promo month of Silver monthly: granted here, no charge, once per account (never had a plan).
+	firstPlan := user.SubscriptionExpiresAt == nil && !user.HasActiveCloudPlan(time.Now())
+	if firstPlan {
+		var paid int64
+		database.DB.Model(&models.PaymentEvent{}).Where("user_id = ?", user.ID).Count(&paid)
+		firstPlan = paid == 0
+	}
+	if promo && !firstPlan {
+		promo = false
+	}
+	if promo && strings.EqualFold(plan.Tier, "silver") && req.Period == "monthly" {
+		expiration := time.Now().AddDate(0, 1, 0)
+		user.SubscriptionStatus = "active"
+		user.SubscriptionPlan = "silver"
+		user.SubscriptionExpiresAt = &expiration
+		user.StorageLimit = models.GetPlanStorageLimit("silver")
+		database.DB.Save(user)
+		BroadcastUpdate(user.ID)
+		return c.JSON(fiber.Map{
+			"message":         "Free monthly promo applied successfully!",
+			"subscription_id": "promo_free_" + fmt.Sprintf("%d", time.Now().Unix()),
+			"status":          "ACTIVE",
+			"is_promo":        true,
 		})
-		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Failed to create payment profile: " + err.Error()})
-		}
-
-		user.AsaasCustomerID = customerID
-		// Save immediately to avoid dual creation
-		database.DB.Save(&user)
 	}
-	// Always update local user details with latest provided
+
+	if amount <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"message": "Esse plano está sem preço configurado"})
+	}
+
+	asaas, ok := asaasClient()
+	if !ok {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"message": "Pagamentos ainda não configurados"})
+	}
+
+	// Keep the profile up to date with what the payer typed.
 	if req.Name != "" {
 		user.Name = req.Name
 	}
@@ -214,107 +179,74 @@ func Subscribe(c *fiber.Ctx) error {
 	if req.AddressNumber != "" {
 		user.AddressNumber = req.AddressNumber
 	}
-	// Save updates (Name, Phone, etc)
-	database.DB.Save(&user)
+	// Asaas needs the CPF/CNPJ of the payer to issue charges.
+	if strings.TrimSpace(user.CpfCnpj) == "" {
+		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{"code": "cpf_required", "message": "Informe seu CPF para gerar o pagamento."})
+	}
+	database.DB.Model(&models.User{}).Where("id = ?", user.ID).Updates(map[string]any{
+		"name": user.Name, "cpf_cnpj": user.CpfCnpj, "mobile_phone": user.MobilePhone,
+		"postal_code": user.PostalCode, "address_number": user.AddressNumber,
+	})
 
-	// Update Customer in Asaas if exists
-	if user.AsaasCustomerID != "" {
-		customerName := user.Name
-		if customerName == "" {
-			customerName = user.Email
+	customerName := user.Name
+	if customerName == "" {
+		customerName = user.Email
+	}
+	customer := payment.CustomerRequest{
+		Name: customerName, Email: user.Email, CpfCnpj: user.CpfCnpj, MobilePhone: user.MobilePhone,
+		PostalCode: user.PostalCode, AddressNumber: user.AddressNumber,
+	}
+	if user.AsaasCustomerID == "" {
+		customer.ExternalRef = fmt.Sprintf("user:%d", user.ID)
+		customerID, err := asaas.CreateCustomer(customer)
+		if err != nil {
+			return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"message": "Não foi possível criar seu cadastro no Asaas: " + err.Error()})
 		}
-		customerReq := payment.CustomerRequest{
-			Name:          customerName,
-			CpfCnpj:       user.CpfCnpj,
-			Email:         user.Email,
-			MobilePhone:   user.MobilePhone,
-			PostalCode:    user.PostalCode,
-			AddressNumber: user.AddressNumber,
-		}
-		if err := asaas.UpdateCustomer(user.AsaasCustomerID, customerReq); err != nil {
-			// Log error but maybe proceed? Or fail?
-			// Failing is safer to ensure data consistency especially for refund/boleto rules.
-			fmt.Printf("Error updating customer in Asaas: %v\n", err)
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Failed to update customer data in payment provider"})
-		}
+		user.AsaasCustomerID = customerID
+		database.DB.Model(&models.User{}).Where("id = ?", user.ID).Update("asaas_customer_id", customerID)
+	} else if err := asaas.UpdateCustomer(user.AsaasCustomerID, customer); err != nil {
+		// Best effort: the charge works with the data Asaas already has.
+		fmt.Printf("[asaas] could not update customer of user %d: %v\n", user.ID, err)
 	}
 
-	// 3. Cancel existing subscription if any
-	if user.AsaasSubscriptionID != "" {
-		// We try to cancel, but don't block if it fails (maybe already cancelled)
-		_ = asaas.DeleteSubscription(user.AsaasSubscriptionID)
-		// We could log this error
-	}
-
-	// Due date: Asaas requires it for subscriptions too (first payment)
-	// Usually "today" or "tomorrow". Let's set to today.
-	// Asaas might auto-adjust if slightly in past, but safe to use today or tomorrow.
+	// First charge today; with the promo, the first payment adds a bonus month (see creditPlanPayment).
 	nextDueDate := time.Now().Format("2006-01-02")
-
-	// Check for active promotion (Logic: +1 Month)
 	description := fmt.Sprintf("Subscription %s %s - MemoryCard.cloud", req.Tier, req.Period)
-	// Note: For subscriptions, "Promo" logic of free month is handled by NextDueDate being +1 month?
-	// OR we just use the description. The user logic had description update.
-	// If we want to give 1 month free, we should set NextDueDate to +1 month.
-	if plan.IsPromoActive {
-		isPromoValid := true
-		if plan.PromoEndsAt != nil && *plan.PromoEndsAt != "" {
-			promoEnd, err := time.Parse("2006-01-02", *plan.PromoEndsAt)
-			if err == nil && time.Now().After(promoEnd) {
-				isPromoValid = false
-			}
-		}
-
-		if isPromoValid {
-			description += " (+1 Month Free)"
-			// Actually apply the free month by pushing due date
-			nextDueDate = time.Now().AddDate(0, 1, 0).Format("2006-01-02")
-		}
+	if promo {
+		description += " " + promoBonusTag
 	}
 
-	// Calculate installment value if needed
-	var installmentValue float64
-	if req.InstallmentCount > 1 {
-		installmentValue = amount / float64(req.InstallmentCount)
-	}
-
-	// 4. Create Subscription
-	subReq := payment.SubscriptionRequest{
+	subResp, err := asaas.CreateSubscription(payment.SubscriptionRequest{
 		Customer:         user.AsaasCustomerID,
 		BillingType:      req.BillingType,
 		Value:            amount,
 		NextDueDate:      nextDueDate,
 		Cycle:            cycle,
 		Description:      description,
+		ExternalRef:      fmt.Sprintf("sub:%d:%s:%s", user.ID, req.Tier, req.Period),
 		CreditCard:       req.CreditCard,
 		CreditCardHolder: req.CardHolder,
-		InstallmentCount: req.InstallmentCount,
-		InstallmentValue: installmentValue,
-	}
-
-	subResp, err := asaas.CreateSubscription(subReq)
+	})
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Failed to create subscription: " + err.Error()})
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"message": "Não foi possível criar a assinatura: " + err.Error()})
 	}
 
-	// 5. Update User
-	user.AsaasSubscriptionID = subResp.ID
-	database.DB.Save(&user)
+	// The old subscription (plan change) stops renewing only now that the new one exists; its paid time
+	// is converted when the new plan's first payment is confirmed.
+	oldSub := user.AsaasSubscriptionID
+	database.DB.Model(&models.User{}).Where("id = ?", user.ID).Updates(map[string]any{"asaas_subscription_id": subResp.ID, "subscription_canceled_at": nil})
+	if oldSub != "" && oldSub != subResp.ID {
+		if err := asaas.DeleteSubscription(oldSub); err != nil {
+			fmt.Printf("[asaas] could not cancel old subscription %s of user %d: %v\n", oldSub, user.ID, err)
+		}
+	}
 
-	// 6. Get Payment Details (for QR Code / Invoice)
-	// Subscriptions generate payments. We need the first one to show to the user.
-	payments, err := asaas.ListSubscriptionPayments(subResp.ID)
-
-	var firstPaymentID, invoiceURL, pixCode, pixImg, status string
-	status = subResp.Status
-
-	if err == nil && len(payments) > 0 {
-		// Usually the first one is the pending one
+	// First charge of the subscription, to show the QR code / invoice.
+	var firstPaymentID, invoiceURL, pixCode, pixImg string
+	status := subResp.Status
+	if payments, err := asaas.ListSubscriptionPayments(subResp.ID); err == nil && len(payments) > 0 {
 		p := payments[0]
-		firstPaymentID = p.ID
-		invoiceURL = p.InvoiceUrl
-		status = p.Status
-
+		firstPaymentID, invoiceURL, status = p.ID, p.InvoiceUrl, p.Status
 		if req.BillingType == "PIX" {
 			pixImg, pixCode, _ = asaas.GetPixQrCode(p.ID)
 		}
@@ -328,5 +260,43 @@ func Subscribe(c *fiber.Ctx) error {
 		"pix_qrcode":      pixCode,
 		"pix_image":       pixImg,
 		"status":          status,
+		"tier":            req.Tier,
+		"period":          req.Period,
+		"value":           amount,
+	})
+}
+
+// promoBonusTag in a subscription description: its first confirmed payment adds one free month.
+const promoBonusTag = "(+1 Month Free)"
+
+// CancelSubscription: DELETE /api/subscription (auth). Stops the renewal in Asaas; the plan stays until
+// the date already paid.
+func CancelSubscription(c *fiber.Ctx) error {
+	user, err := purchaseUser(c)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"message": "Faça login para continuar"})
+	}
+	if user.AsaasSubscriptionID == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"code": "no_subscription", "message": "Você não tem uma assinatura com renovação ativa."})
+	}
+	asaas, ok := asaasClient()
+	if !ok {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"message": "Pagamentos ainda não configurados"})
+	}
+	if err := asaas.DeleteSubscription(user.AsaasSubscriptionID); err != nil {
+		var apiErr *payment.APIError
+		// 404: already gone in Asaas, just clear it here.
+		if !errors.As(err, &apiErr) || apiErr.Status != 404 {
+			return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"message": "Não foi possível cancelar no Asaas: " + err.Error()})
+		}
+	}
+	now := time.Now()
+	database.DB.Model(&models.User{}).Where("id = ?", user.ID).Updates(map[string]any{"asaas_subscription_id": "", "subscription_canceled_at": now})
+	BroadcastUpdate(user.ID)
+	return c.JSON(fiber.Map{
+		"message":                  "Assinatura cancelada",
+		"subscription_plan":        user.SubscriptionPlan,
+		"subscription_expires_at":  user.SubscriptionExpiresAt,
+		"subscription_canceled_at": now,
 	})
 }

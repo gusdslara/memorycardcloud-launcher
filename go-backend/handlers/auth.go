@@ -410,7 +410,6 @@ func Logout(c *fiber.Ctx) error {
 func Me(c *fiber.Ctx) error {
 	// Get token from header
 	tokenString := c.Get("Authorization")
-	fmt.Println("Debug Me Auth Header:", tokenString)
 
 	if tokenString == "" {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
