@@ -208,7 +208,10 @@
     "languages": {
       "pt-BR": "Portuguese (Brazil)",
       "en-US": "English (US)"
-    }
+    },
+    "legalTitle": "Legal notice",
+    "legalText": "MemoryCard only gathers, in one place, projects and links that are already public on GitHub and other sites; each one belongs to its authors. Get your ROMs, ISOs and BIOS legally. MemoryCard is not responsible for misuse of the app or of any project, tool or link listed.",
+    "legalTerms": "Terms of use"
   },
   "addGame": {
     "title": "Add Game",

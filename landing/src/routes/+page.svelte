@@ -360,7 +360,11 @@
   </details>
   <details>
     <summary>Vocês fornecem ROMs ou BIOS?</summary>
-    <p>Não. Ports e emuladores usam as cópias dos jogos que você já possui. O app encontra a ROM ou ISO na pasta que você indicar e termina a instalação.</p>
+    <p>Não. Obtenha suas ROMs, ISOs e BIOS de forma legal. O app encontra a ROM ou ISO na pasta que você indicar e termina a instalação.</p>
+  </details>
+  <details>
+    <summary>O MemoryCard é dono dos ports e emuladores?</summary>
+    <p>Não. O MemoryCard apenas reúne, num só lugar, projetos e links que já são públicos no GitHub e em outros sites; cada um pertence aos seus autores e segue a própria licença. O MemoryCard não se responsabiliza pelo mau uso do app nem de qualquer projeto, ferramenta ou link listado. Veja os <a href="/termos/">Termos de uso</a>.</p>
   </details>
   <details>
     <summary>De onde vêm os downloads?</summary>

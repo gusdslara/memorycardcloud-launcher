@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LEGAL_GAMES } from "../legal";
   import { openTools } from "../stores/toolsNav";
   /**
    * "Organizar jogos": procura ROMs/ISOs nas pastas do aparelho (Downloads, Área de Trabalho,
@@ -365,6 +366,7 @@
         Encontra ROMs e ISOs no aparelho, diz a plataforma, a região e o formato de cada uma, mostra qual port usa o arquivo
         e coloca tudo no lugar certo.
       </p>
+      <p class="text-xs text-muted mt-1 max-w-2xl">{LEGAL_GAMES} O MemoryCard não fornece arquivos de jogos.</p>
     </div>
     <Segmented ariaLabel="Seção" class="w-fit">
       <Chip active={tab === "organize"} icon={FolderSearch} on:click={() => (tab = "organize")}>Organizar</Chip>

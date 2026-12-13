@@ -15,6 +15,7 @@
   import Github from "lucide-svelte/icons/github";
   import PortTile, { type TileTone } from "$lib/components/PortTile.svelte";
   import SubscribeCallout from "$lib/components/SubscribeCallout.svelte";
+  import LegalNote from "$lib/components/LegalNote.svelte";
   import {
     webPorts,
     portById,
@@ -276,9 +277,7 @@
     {/if}
   {/if}
 
-  <p class="fine legal">
-    Os web ports pertencem aos seus autores. Os que pedem o jogo original só funcionam com a sua cópia; nós não fornecemos ROMs nem arquivos de jogos.
-  </p>
+  <LegalNote lead="Os web ports rodam nos sites dos próprios projetos (ou, nos marcados “Jogar agora”, numa cópia do build público). Os que pedem o jogo original só funcionam com a sua cópia." />
 </section>
 
 <section class="wrap block">
@@ -495,10 +494,6 @@
     border: 1px dashed var(--rule);
     border-radius: var(--radius);
     color: var(--muted);
-  }
-  .legal {
-    margin-top: var(--s-8);
-    max-width: 72ch;
   }
   @media (max-width: 860px) {
     .hero {

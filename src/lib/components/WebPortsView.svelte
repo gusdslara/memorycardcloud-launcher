@@ -20,6 +20,7 @@
     Code2,
     LayoutGrid,
     List,
+    Info,
   } from "lucide-svelte";
   import ItemArt from "./ItemArt.svelte";
   import WebPortPlayer from "./WebPortPlayer.svelte";
@@ -29,6 +30,7 @@
   import { auth, hasActiveSubscription } from "../stores/auth";
   import { LANDING_URL } from "../config";
   import { webPortTarget } from "../webPortPlay";
+  import { LEGAL_NOTICE } from "../legal";
   import { Button, IconButton, Badge, Chip, Segmented, SearchInput, EmptyState, Modal } from "./ui";
   // Grade de capas / linhas compartilhadas com a aba Jogos
   import "../styles/tiles.css";
@@ -400,6 +402,11 @@
       {/key}
     {/if}
   {/if}
+
+  <p class="flex items-start gap-1.5 text-xs text-muted leading-relaxed pt-2 border-t border-rule">
+    <Info size={14} strokeWidth={2} class="shrink-0 mt-0.5" aria-hidden="true" />
+    <span>{LEGAL_NOTICE}</span>
+  </p>
 </div>
 
 {#if detail && detailItem}

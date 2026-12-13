@@ -13,6 +13,7 @@
   import { downloadOptions } from "$lib/downloads";
   import DownloadPanel from "$lib/components/DownloadPanel.svelte";
   import SubscribeCallout from "$lib/components/SubscribeCallout.svelte";
+  import LegalNote from "$lib/components/LegalNote.svelte";
   import { coverArt, isRejectedArt } from "$shared/art";
   import GameDetails from "$shared/components/GameDetails.svelte";
   import { analyzeGameNeeds } from "$shared/services/gameNeeds.ts";
@@ -173,7 +174,7 @@
         </p>
         {#each needs.notes as n}<p class="fine">{n}</p>{/each}
         {#if req.instructions}<p class="muted">{req.instructions}</p>{/if}
-        <p class="fine">Use somente cópias de jogos que você possui. Não fornecemos ROMs nem arquivos de jogos.</p>
+        <p class="fine">Obtenha suas ROMs e ISOs de forma legal: o MemoryCard não fornece arquivos de jogos.</p>
       </section>
 
       <section class="card card-lg stack-sm" aria-labelledby="app-title">
@@ -190,6 +191,7 @@
       <PortReviews {port} {options} />
       <PortComments portId={port.id} portName={port.name} />
       <SubscribeCallout context="port" game={port.projectName} />
+      <LegalNote />
     </div>
   </div>
 </article>

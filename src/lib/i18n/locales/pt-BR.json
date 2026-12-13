@@ -208,7 +208,10 @@
     "languages": {
       "pt-BR": "Português (Brasil)",
       "en-US": "Inglês (EUA)"
-    }
+    },
+    "legalTitle": "Aviso legal",
+    "legalText": "O MemoryCard apenas reúne, num só lugar, projetos e links que já são públicos no GitHub e em outros sites; cada um pertence aos seus autores. Obtenha suas ROMs, ISOs e BIOS de forma legal. O MemoryCard não se responsabiliza pelo mau uso do app nem de qualquer projeto, ferramenta ou link listado.",
+    "legalTerms": "Termos de uso"
   },
   "addGame": {
     "title": "Adicionar Jogo",

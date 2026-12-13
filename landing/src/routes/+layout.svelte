@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LEGAL_NOTICE } from "$shared/legal";
   import "../app.css";
   import { onMount } from "svelte";
   import { page } from "$app/state";
@@ -100,9 +101,9 @@
       <a class="brand" href="/"><img src="/logo.png" alt="" width="28" height="28" /> <span class="name">MemoryCard<span class="dot">.cloud</span></span></a>
       <p>
         Launcher com cloud save: instala ports, jogos e emuladores com 1 clique, já configurados, faz backup automático dos seus saves
-        e abre web ports direto no navegador. Não distribuímos
-        ROMs nem BIOS: cada port e emulador pertence aos seus autores; servimos uma cópia verificada da release oficial.
+        e abre web ports direto no navegador.
       </p>
+      <p class="fine legal-foot">{LEGAL_NOTICE}</p>
     </div>
     <nav aria-label="Catálogo" class="stack-sm">
       <strong>Catálogo</strong>
