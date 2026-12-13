@@ -24,6 +24,7 @@ const { CONSOLE_BY_TAG } = await imp("scripts/catalog/consoles.mjs");
 const { gameKey } = await imp("src/lib/data/gameKey.ts");
 const { DEFAULT_PORTS } = await imp("src/lib/data/defaultPorts.ts");
 const { CURATED_WEB_PORTS } = await imp("src/lib/data/webPorts.ts");
+const { applyWebPortFixes } = await imp("src/lib/data/webPortFixes.ts");
 
 const found = JSON.parse(readFileSync(path.join(cacheDir, "discovered-web.json"), "utf8")).entries;
 const portByGame = new Map(DEFAULT_PORTS.map((p) => [gameKey(p.projectName), p]));
@@ -107,7 +108,8 @@ for (const w of candidates) {
     tags: ["Navegador", `via ${SOURCE_LABEL[w.source] ?? w.source}`],
   });
 }
-items.sort((a, b) => a.projectName.localeCompare(b.projectName));
+const fixed = applyWebPortFixes(items); // webPortFixes.ts: tira os que não abrem o jogo, corrige link e repositório
+fixed.sort((a, b) => a.projectName.localeCompare(b.projectName));
 
 const out = path.join(root, "src", "lib", "data", "webPorts.generated.ts");
 writeFileSync(
@@ -118,8 +120,8 @@ import type { WebPortItem } from "./webPorts.ts";
 
 const w = (json: string): WebPortItem => JSON.parse(json);
 export const GENERATED_WEB_PORTS: WebPortItem[] = [
-${items.map((x) => " w(" + JSON.stringify(JSON.stringify(x)) + "),").join("\n")}
+${fixed.map((x) => " w(" + JSON.stringify(JSON.stringify(x)) + "),").join("\n")}
 ];
 `,
 );
-console.log(`✔ ${items.length} ports de navegador → ${path.relative(root, out)} (${dropped.length} links não abriram, ${found.length - candidates.length} já estavam à mão)`);
+console.log(`✔ ${fixed.length} ports de navegador → ${path.relative(root, out)} (${dropped.length} links não abriram, ${found.length - candidates.length} já estavam à mão)`);

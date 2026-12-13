@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { WEB_PORTS } from "../src/lib/data/webPorts.ts";
+import { WEB_PORT_DROP, WEB_PORT_PATCH } from "../src/lib/data/webPortFixes.ts";
 import { isPlayerMessage, resolveAgainst, sameOrigin, webPortTarget } from "../src/lib/webPortPlay.ts";
 
 describe("Web ports: onde cada um abre", () => {
@@ -46,5 +47,38 @@ describe("Web ports: onde cada um abre", () => {
     assert.ok(sameOrigin("https://memorycard.cloud/play/sm64/", "https://memorycard.cloud"));
     assert.ok(!sameOrigin("https://evil.example/play/", "https://memorycard.cloud/play/sm64/"));
     assert.ok(!sameOrigin("null", "https://memorycard.cloud"));
+  });
+});
+
+describe("Web ports: links", () => {
+  test("ids únicos", () => {
+    const ids = WEB_PORTS.map((w) => w.id);
+    assert.equal(new Set(ids).size, ids.length);
+  });
+
+  test("o link de jogar é uma URL pública, e não o repositório, quando o jogo não é hospedado por nós", () => {
+    for (const w of WEB_PORTS) {
+      const u = new URL(w.webUrl);
+      assert.match(u.protocol, /^https?:$/, w.id);
+      assert.ok(!/^(localhost|127\.|0\.0\.0\.0)/.test(u.hostname), `${w.id}: ${w.webUrl}`);
+      if (!w.hostedUrl) assert.notEqual(u.hostname, "github.com", `${w.id}: webUrl tem que abrir o jogo, o código vai em githubRepo`);
+    }
+  });
+
+  test("jogo publicado no GitHub Pages leva o repositório", () => {
+    for (const w of WEB_PORTS) {
+      if (/\.github\.io$/i.test(new URL(w.webUrl).hostname)) assert.ok(w.githubRepo, `${w.id}: ${w.webUrl} sem githubRepo`);
+      if (w.githubRepo) assert.match(w.githubRepo, /^[\w.-]+\/[\w.-]+$/, w.id);
+    }
+  });
+
+  test("as correções de webPortFixes valem na lista final", () => {
+    const byId = new Map(WEB_PORTS.map((w) => [w.id, w]));
+    for (const id of Object.keys(WEB_PORT_DROP)) assert.ok(!byId.has(id), `${id} devia ter saído`);
+    for (const [id, patch] of Object.entries(WEB_PORT_PATCH)) {
+      const w = byId.get(id);
+      assert.ok(w, `${id} não existe mais: tire de WEB_PORT_PATCH`);
+      for (const [k, v] of Object.entries(patch)) assert.equal(w[k as keyof typeof w], v, `${id}.${k}`);
+    }
   });
 });

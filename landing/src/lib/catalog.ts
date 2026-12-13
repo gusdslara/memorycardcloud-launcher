@@ -105,7 +105,7 @@ export const WEB_STATUS_LABEL: Record<WebPortStatus, string> = {
   files: "Pede o jogo original",
   check: "Confira no site",
 };
-/** Link principal do web port: o nosso /play/ quando hospedado, senão o site do projeto. */
+/** Link principal do web port: o nosso /play/ quando hospedado, senão a página do projeto que abre o jogo. */
 export const webPortHref = (w: WebPortItem) => (webPortStatus(w) === "hosted" ? w.hostedUrl! : w.webUrl);
 /** Web ports na ordem de vitrine: hospedados por nós, prontos, pedem arquivos, sem informação. */
 export function webPortsByStatus(list: WebPortItem[] = webPorts): WebPortItem[] {

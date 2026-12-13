@@ -2,7 +2,7 @@
   /**
    * Aba "Web Ports": mesma grade de capas da aba Jogos (tiles compartilhados em styles/tiles.css).
    * Toque na capa = detalhes; botão no canto = jogar. Os hospedados por nós abrem DENTRO do app
-   * (WebPortPlayer); os demais abrem o site do projeto no navegador.
+   * (WebPortPlayer); os demais abrem a página de jogar do projeto no navegador.
    */
   import { createEventDispatcher, onDestroy } from "svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
@@ -186,7 +186,7 @@
     if (w.readyToPlay) return { text: "Pronto no navegador", tone: "text-success-ink" };
     return { text: "Pede arquivos do jogo", tone: "text-warn-ink" };
   }
-  const playLabel = (w: WebPortItem) => (isHosted(w) ? "Jogar no app" : "Abrir site do projeto");
+  const playLabel = (w: WebPortItem) => (isHosted(w) ? "Jogar no app" : "Jogar no navegador");
 
   function clearFilters() {
     searchInput = "";
@@ -480,7 +480,7 @@
       <span class="text-muted [overflow-wrap:anywhere]">
         {hosted
           ? "Abre aqui dentro do app, em tela cheia, direto do servidor do MemoryCard."
-          : "Abre o site do projeto no seu navegador."}
+          : "Abre o jogo no site do projeto, no seu navegador."}
       </span>
     </div>
 
@@ -533,7 +533,7 @@
         <Button
           variant="primary"
           size="sm"
-          icon={hosted ? Play : Globe}
+          icon={Play}
           iconRight={hosted ? undefined : ExternalLink}
           on:click={() => play(w)}
         >

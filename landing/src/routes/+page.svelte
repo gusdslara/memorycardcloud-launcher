@@ -251,7 +251,7 @@
                 <a class="btn btn-primary btn-sm btn-block" href={w.hostedUrl}><Play size={16} aria-hidden="true" /> Jogar agora</a>
               {:else}
                 <a class="btn btn-quiet btn-sm btn-block" href={w.webUrl} target="_blank" rel="noopener noreferrer">
-                  Site do projeto <ExternalLink size={14} aria-hidden="true" /><span class="sr-only">: {w.projectName} (abre em outra aba)</span>
+                  <Play size={16} aria-hidden="true" /> Jogar<span class="sr-only"> no navegador</span> <ExternalLink size={14} aria-hidden="true" /><span class="sr-only">: {w.projectName} (abre em outra aba)</span>
                 </a>
               {/if}
             {/snippet}

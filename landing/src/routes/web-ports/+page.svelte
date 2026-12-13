@@ -2,7 +2,7 @@
   /**
    * Web ports: jogos que rodam no navegador. Mesma grade de capas do /ports (PortTile).
    *  - hospedados por nós (/play/...) → "Jogar agora";
-   *  - nos sites dos projetos → "Site do projeto" (nova aba);
+   *  - nos sites dos projetos → "Jogar no navegador" (nova aba, direto na página do jogo); o código fica no link do GitHub;
    *  - selo: joga aqui / pronto para jogar / pede o jogo original / confira no site.
    */
   import { onMount } from "svelte";
@@ -243,8 +243,8 @@
               {#if st === "hosted"}
                 <a class="btn btn-primary btn-sm btn-block" href={w.hostedUrl}><Play size={16} aria-hidden="true" /> Jogar agora</a>
               {:else}
-                <a class="btn btn-quiet btn-sm btn-block" href={w.webUrl} target="_blank" rel="noopener noreferrer" title={`Abrir ${hostOf(w.webUrl)} em outra aba`}>
-                  Site do projeto <ExternalLink size={14} aria-hidden="true" />
+                <a class="btn btn-quiet btn-sm btn-block" href={w.webUrl} target="_blank" rel="noopener noreferrer" title={`Jogar em ${hostOf(w.webUrl)} (abre em outra aba)`}>
+                  <Play size={16} aria-hidden="true" /> Jogar<span class="sr-only"> no navegador</span> <ExternalLink size={14} aria-hidden="true" />
                   <span class="sr-only">: {w.projectName} (abre em outra aba)</span>
                 </a>
               {/if}
