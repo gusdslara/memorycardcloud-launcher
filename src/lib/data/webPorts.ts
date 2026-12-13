@@ -98,7 +98,7 @@ export const CURATED_WEB_PORTS: WebPortItem[] = [
     author: "Dominic Szablewski (PhobosLab)",
     description:
       "Reimplementação completa em C e WebGL do clássico WipEout de 1995 com física original, 60+ FPS, widescreen e trilha sonora direto no navegador.",
-    webUrl: "https://phoboslab.org/wipeout/",
+    webUrl: "https://phoboslab.org/wipegame/",
     githubRepo: "phoboslab/wipeout-rewrite",
     portId: "wipeout-phantom-edition",
     nativeDifferential:
@@ -145,24 +145,6 @@ export const CURATED_WEB_PORTS: WebPortItem[] = [
     requiredFilesNote: "Demo inclusa (aceita arquivos .PHD/.PSX próprios)",
     extensions: [".phd", ".psx", ".iso"],
     tags: ["WebGL", "60FPS", " Primeira/Terceira Pessoa"],
-  },
-  {
-    id: "classicube-web",
-    name: "ClassiCube Web Client",
-    projectName: "Minecraft Classic",
-    console: "PC / Retro",
-    portType: "source_port",
-    author: "ClassiCube Team",
-    description:
-      "Reimplementação leve em C compilada para WebGL de Minecraft Classic (0.30) com servidores multiplayer, texturas customizadas e alta taxa de quadros.",
-    webUrl: "https://www.classicube.net/server/play/",
-    githubRepo: "ClassiCube/ClassiCube",
-    portId: "classicube",
-    nativeDifferential:
-      "Acesso a toda a lista de servidores multiplayer clássicos sem restrições de WebSocket, suporte a texture packs HD locais e menor consumo de CPU/RAM.",
-    readyToPlay: true,
-    requiredFilesNote: "Pronto para jogar no navegador",
-    tags: ["Multiplayer", "Sandbox", "Ultra-Leve"],
   },
   {
     id: "sm64-web",

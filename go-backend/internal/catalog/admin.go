@@ -101,7 +101,8 @@ func (s *Service) AdminHandler() http.Handler {
 		s.build.cancel()
 		writeJSON(w, 202, map[string]bool{"stopping": true})
 	})
-	s.mountAIAdmin(mux) // AI review (ai_admin.go)
+	s.mountAIAdmin(mux)       // AI review (ai_admin.go)
+	s.mountWebPortsAdmin(mux) // AI check of the web ports (webports_ai.go)
 	return mux
 }
 

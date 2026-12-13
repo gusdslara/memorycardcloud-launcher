@@ -214,6 +214,7 @@ type Service struct {
 
 	ai    aiConfigStore // AI review settings (ai_client.go)
 	aiRun aiRunner      // AI review job (ai_review.go)
+	wpRun wpRunner      // AI check of the web ports (webports_ai.go)
 
 	rebuildMu sync.Mutex
 	respMu    sync.RWMutex

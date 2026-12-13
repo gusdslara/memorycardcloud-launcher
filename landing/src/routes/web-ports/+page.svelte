@@ -31,7 +31,7 @@
     type WebPortItem,
     type WebPortStatus,
   } from "$lib/catalog";
-  import { live } from "$lib/live";
+  import { live, hiddenWebPorts, loadHiddenWebPorts } from "$lib/live";
 
   type Filter = "todos" | "aqui" | "prontos" | "arquivos";
   const FILTERS: { key: Filter; label: string; match: (s: WebPortStatus) => boolean }[] = [
@@ -44,16 +44,19 @@
   /** Notas genéricas que o selo já diz; as específicas ("Shareware DOOM1.WAD incluso") aparecem no card. */
   const GENERIC_NOTE = /veja no site|pronto para jogar no navegador|pede os arquivos do seu jogo|hospedado/i;
 
-  const ordered = webPortsByStatus(webPorts);
-  const hosted = ordered.filter((w) => webPortStatus(w) === "hosted");
-  const countBy = (f: Filter) => webPorts.filter((w) => FILTERS.find((x) => x.key === f)!.match(webPortStatus(w))).length;
-  const filterCounts = Object.fromEntries(FILTERS.map((f) => [f.key, countBy(f.key)])) as Record<Filter, number>;
+  // Sem o que o robô de IA do admin marcou como "não é port de verdade" (remake, clone, réplica)
+  const shownPorts = $derived(webPorts.filter((w) => !$hiddenWebPorts[w.id]));
+  const ordered = $derived(webPortsByStatus(shownPorts));
+  const hosted = $derived(ordered.filter((w) => webPortStatus(w) === "hosted"));
+  const countBy = (f: Filter) => shownPorts.filter((w) => FILTERS.find((x) => x.key === f)!.match(webPortStatus(w))).length;
+  const filterCounts = $derived(Object.fromEntries(FILTERS.map((f) => [f.key, countBy(f.key)])) as Record<Filter, number>);
 
   let query = $state("");
   let consoleFilter = $state("Todos");
   let filter = $state<Filter>("todos");
 
   onMount(() => {
+    loadHiddenWebPorts();
     const p = new URLSearchParams(location.search);
     const f = p.get("filtro");
     if (FILTERS.some((x) => x.key === f)) filter = f as Filter;
@@ -124,10 +127,10 @@
 </script>
 
 <svelte:head>
-  <title>Web Ports ({webPorts.length}): jogue ports de clássicos no navegador | MemoryCard.cloud</title>
+  <title>Web Ports ({shownPorts.length}): jogue ports de clássicos no navegador | MemoryCard.cloud</title>
   <meta
     name="description"
-    content={`${webPorts.length} ports, decompilações e recompilações de clássicos que rodam no navegador (WebAssembly e WebGL). Jogue na hora os hospedados no MemoryCard.cloud ou abra o site oficial de cada projeto.`}
+    content={`${shownPorts.length} ports, decompilações e recompilações de clássicos que rodam no navegador (WebAssembly e WebGL). Jogue na hora os hospedados no MemoryCard.cloud ou abra o site oficial de cada projeto.`}
   />
 </svelte:head>
 
@@ -141,7 +144,7 @@
     </p>
   </div>
   <dl class="stats" aria-label="Resumo">
-    <div><dt>No catálogo</dt><dd>{webPorts.length}</dd></div>
+    <div><dt>No catálogo</dt><dd>{shownPorts.length}</dd></div>
     <div><dt>Prontos para jogar</dt><dd>{filterCounts.prontos}</dd></div>
     <div><dt>Hospedados aqui</dt><dd>{filterCounts.aqui}</dd></div>
   </dl>

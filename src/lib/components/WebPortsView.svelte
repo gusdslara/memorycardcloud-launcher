@@ -4,7 +4,8 @@
    * Toque na capa = detalhes; botão no canto = jogar. Os hospedados por nós abrem DENTRO do app
    * (WebPortPlayer); os demais abrem a página de jogar do projeto no navegador.
    */
-  import { createEventDispatcher, onDestroy } from "svelte";
+  import { createEventDispatcher, onDestroy, onMount } from "svelte";
+  import { hiddenWebPorts, loadHiddenWebPorts } from "../services/catalogApi";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
   import { openWebTab } from "$lib/services/webTab";
@@ -100,7 +101,10 @@
   const matchesQuery = (w: WebPortItem, q: string) => !q || (searchIndex.get(w.id) ?? "").includes(q);
 
   // Contagens seguem a busca (o número no filtro bate com o que aparece)
-  $: searched = WEB_PORTS.filter((w) => matchesQuery(w, query));
+  // Sem o que o robô de IA do admin marcou como "não é port de verdade" (remake, clone, réplica)
+  onMount(() => void loadHiddenWebPorts());
+  $: shownPorts = WEB_PORTS.filter((w) => !$hiddenWebPorts[w.id]);
+  $: searched = shownPorts.filter((w) => matchesQuery(w, query));
   $: modeCounts = {
     all: projectCount(searched),
     ready: projectCount(searched.filter((w) => matchesMode(w, "ready"))),
@@ -116,7 +120,7 @@
     }
     return new Map([...counts].map(([k, v]) => [k, v.size]));
   })();
-  $: consoles = ["All", ...[...new Set(WEB_PORTS.map((w) => w.console))].sort((a, b) => a.localeCompare(b, "pt-BR"))];
+  $: consoles = ["All", ...[...new Set(shownPorts.map((w) => w.console))].sort((a, b) => a.localeCompare(b, "pt-BR"))];
   // Buscou e o console escolhido ficou vazio: volta para "Todos" sozinho
   $: if (selectedConsole !== "All" && !(consoleCounts.get(selectedConsole) ?? 0)) selectedConsole = "All";
 

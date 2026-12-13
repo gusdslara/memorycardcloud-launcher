@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { WEB_PORTS } from "../src/lib/data/webPorts.ts";
-import { WEB_PORT_DROP, WEB_PORT_PATCH } from "../src/lib/data/webPortFixes.ts";
+import { WEB_PORT_DROP, WEB_PORT_NOT_REAL, WEB_PORT_PATCH } from "../src/lib/data/webPortFixes.ts";
 import { isPlayerMessage, resolveAgainst, sameOrigin, webPortTarget } from "../src/lib/webPortPlay.ts";
 
 describe("Web ports: onde cada um abre", () => {
@@ -75,10 +75,18 @@ describe("Web ports: links", () => {
   test("as correções de webPortFixes valem na lista final", () => {
     const byId = new Map(WEB_PORTS.map((w) => [w.id, w]));
     for (const id of Object.keys(WEB_PORT_DROP)) assert.ok(!byId.has(id), `${id} devia ter saído`);
+    for (const id of Object.keys(WEB_PORT_NOT_REAL)) assert.ok(!byId.has(id), `${id} não é port e devia ter saído`);
     for (const [id, patch] of Object.entries(WEB_PORT_PATCH)) {
       const w = byId.get(id);
       assert.ok(w, `${id} não existe mais: tire de WEB_PORT_PATCH`);
       for (const [k, v] of Object.entries(patch)) assert.equal(w[k as keyof typeof w], v, `${id}.${k}`);
     }
+  });
+
+  test("só port de verdade: a réplica em three.js de Hit & Run sai, o recomp em wasm fica", () => {
+    const ids = new Set(WEB_PORTS.map((w) => w.id));
+    assert.ok(!ids.has("web-port-web"));
+    assert.ok(ids.has("the-simpsons-hit-run-web"));
+    for (const id of Object.keys(WEB_PORT_NOT_REAL)) assert.ok(!(id in WEB_PORT_PATCH), `${id}: tire de WEB_PORT_PATCH`);
   });
 });

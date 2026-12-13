@@ -151,7 +151,9 @@ type AIState struct {
 	Covers map[string]*AICoverReview `json:"covers"` // item id
 	Cache  map[string]*AIVerdict     `json:"cache"`  // purpose|sha|game key
 	Runs   []AIRunStats              `json:"runs,omitempty"`
-	Usage  AIUsage                   `json:"usage"`
+	// WebPorts = is each web port a real port? (webports_ai.go), by web port id
+	WebPorts map[string]*WebPortVerdict `json:"webPorts,omitempty"`
+	Usage    AIUsage                    `json:"usage"`
 }
 
 func (a *AIState) normalized() *AIState {
@@ -166,6 +168,9 @@ func (a *AIState) normalized() *AIState {
 	}
 	if a.Cache == nil {
 		a.Cache = map[string]*AIVerdict{}
+	}
+	if a.WebPorts == nil {
+		a.WebPorts = map[string]*WebPortVerdict{}
 	}
 	return a
 }

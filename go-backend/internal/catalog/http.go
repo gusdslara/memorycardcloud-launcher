@@ -16,6 +16,7 @@ import (
 //	GET  /api/catalog/items/{id}      one item
 //	GET  /api/catalog/items/{id}/versions  every release of the item (versions.go)
 //	GET  /api/catalog/status          scraper health
+//	GET  /api/catalog/webports        web ports to hide (not real ports, webports_ai.go)
 //	POST /api/catalog/refresh         trigger a run (header X-Admin-Token)
 //	GET  /api/catalog/mirror/{id}/{platform}  mirrored file (or 302 to official)
 //	GET  /api/catalog/images/{sha}    scraped image
@@ -28,6 +29,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/catalog/items/{id}", s.handleItem)
 	mux.HandleFunc("GET /api/catalog/items/{id}/versions", s.handleVersions)
 	mux.HandleFunc("GET /api/catalog/status", s.handleStatus)
+	mux.HandleFunc("GET /api/catalog/webports", s.handleWebPorts)
 	mux.HandleFunc("POST /api/catalog/refresh", s.handleRefresh)
 	mux.HandleFunc("GET /api/catalog/mirror/{id}/{platform}", func(w http.ResponseWriter, r *http.Request) {
 		f, err := s.MirrorFile(r.PathValue("id"), r.PathValue("platform"))

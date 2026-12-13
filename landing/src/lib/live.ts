@@ -69,3 +69,15 @@ export function tileRating(options: PortItem[], all: Record<string, ReviewSummar
   if (!s) return undefined;
   return { text: cardLine(s), tone: summaryTone(s), title: "Avaliações de todas as versões do jogo (MemoryCard + RecompLauncher)" };
 }
+
+// ---- Web ports que o robô de IA (ou o admin) marcou como "não é port de verdade": somem do site sem rebuild.
+export const hiddenWebPorts = writable<Record<string, string>>({});
+let hiddenStarted = false;
+export function loadHiddenWebPorts(fetchImpl: typeof fetch = fetch) {
+  if (hiddenStarted || typeof window === "undefined") return;
+  hiddenStarted = true;
+  fetchImpl(`${API_BASE}/catalog/webports`)
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((body) => hiddenWebPorts.set(body?.hidden ?? {}))
+    .catch(() => {});
+}

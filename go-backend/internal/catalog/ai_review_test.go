@@ -41,6 +41,15 @@ func solidPNG(c color.RGBA) []byte {
 
 // fakeVision answers like a vision model, deciding by the colour of the image it receives.
 func fakeVision(text string, img []byte) map[string]any {
+	if strings.Contains(text, "Catalog entry\n") { // web port check (webports_ai.go)
+		if strings.Contains(text, "Three.js reconstruction") {
+			return map[string]any{"realPort": false, "kind": "fan_replica", "originalGame": "The Simpsons: Hit & Run", "confidence": 0.9, "reason": "réplica"}
+		}
+		if strings.Contains(text, "remake") {
+			return map[string]any{"realPort": true, "kind": "remake", "confidence": 0.9, "reason": "contraditório"}
+		}
+		return map[string]any{"realPort": true, "kind": "recomp", "usesOriginal": true, "originalGame": "The Simpsons: Hit & Run", "confidence": 0.95, "reason": "recomp"}
+	}
 	if img == nil {
 		return map[string]any{"is_game": true, "title": "'Splosion Man", "year": 2009, "platform": "Xbox 360", "confidence": 0.9}
 	}

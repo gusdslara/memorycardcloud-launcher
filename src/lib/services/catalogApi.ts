@@ -142,3 +142,22 @@ export const CatalogApi = {
     return (await this.load())[id];
   },
 };
+
+/**
+ * Web ports que o robô de IA do admin (ou o superadmin) marcou como "não é port de verdade" (remake, clone,
+ * réplica): id → motivo. A tela de web ports some com eles sem esperar uma versão nova do app.
+ */
+export const hiddenWebPorts = writable<Record<string, string>>({});
+let hiddenLoaded = false;
+export async function loadHiddenWebPorts(): Promise<void> {
+  if (hiddenLoaded) return;
+  hiddenLoaded = true;
+  try {
+    const r = await fetch(`${API_BASE_URL}/catalog/webports`);
+    if (!r.ok) throw new Error(String(r.status));
+    const body = (await r.json()) as { hidden?: Record<string, string> };
+    hiddenWebPorts.set(body.hidden ?? {});
+  } catch {
+    hiddenLoaded = false; // offline: tenta de novo na próxima abertura
+  }
+}

@@ -33,7 +33,7 @@
     webPortCover,
     WEB_STATUS_LABEL,
   } from "$lib/catalog";
-  import { live, reviewSummaries, tileRating } from "$lib/live";
+  import { live, reviewSummaries, tileRating, hiddenWebPorts, loadHiddenWebPorts } from "$lib/live";
   import { nativeGames, loadNativeGames, absolute } from "$lib/native";
   import { APP_DOWNLOADS, PLATFORMS, PLATFORM_NAME, detectPlatform } from "$lib/site";
   import { BASE_STORAGE } from "$lib/plans";
@@ -45,6 +45,7 @@
   let visitor = $state<SupportedPlatform>("windows");
   onMount(() => {
     visitor = detectPlatform();
+    loadHiddenWebPorts();
     loadNativeGames();
   });
 
@@ -56,8 +57,9 @@
   });
   const runsOn = (p: Parameters<typeof getInstallPlan>[0], os: (typeof PLATFORMS)[number]) => getInstallPlan(p, os).mode !== "unavailable";
   /** Web ports na vitrine: os hospedados por nós, depois os prontos para jogar. */
-  const webShowcase = webPortsByStatus(webPorts).slice(0, 6);
-  const webReady = webPorts.filter((w) => webPortStatus(w) === "hosted" || webPortStatus(w) === "ready").length;
+  const shownWebPorts = $derived(webPorts.filter((w) => !$hiddenWebPorts[w.id])); // sem o que o robô de IA marcou como não-port
+  const webShowcase = $derived(webPortsByStatus(shownWebPorts).slice(0, 6));
+  const webReady = $derived(shownWebPorts.filter((w) => webPortStatus(w) === "hosted" || webPortStatus(w) === "ready").length);
   const hasApp = $derived(!!APP_DOWNLOADS[visitor] && !APP_DOWNLOADS[visitor]?.soon);
   const nativeCount = $derived($nativeGames.list.length);
 
@@ -106,10 +108,10 @@
     {
       key: "web-ports",
       label: "Web Ports",
-      count: webPorts.length,
+      count: shownWebPorts.length,
       href: "/web-ports/",
       shape: "cover",
-      items: webPortsByStatus(webPorts)
+      items: webPortsByStatus(shownWebPorts)
         .slice(0, 10)
         .map((w) => ({
           title: w.projectName,
@@ -223,7 +225,7 @@
   <div class="web card card-lg">
     <div class="head">
       <div class="stack-sm">
-        <p class="eyebrow">Web Ports · {webPorts.length} no catálogo, {webReady} prontos para jogar</p>
+        <p class="eyebrow">Web Ports · {shownWebPorts.length} no catálogo, {webReady} prontos para jogar</p>
         <h2 id="web-title">Jogue no navegador, sem instalar</h2>
         <p class="muted head-sub">
           Ports compilados para WebAssembly. Os marcados com Jogar agora rodam aqui no MemoryCard.cloud; os outros abrem no site oficial do projeto.
