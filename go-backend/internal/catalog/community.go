@@ -6,6 +6,8 @@ import (
 	"strings"
 )
 
+const communityPrefix = "community~"
+
 func communityItems(payloads []string, official *Catalog) []*Item {
 	var items []*Item
 	for _, raw := range payloads {
@@ -22,7 +24,7 @@ func communityItems(payloads []string, official *Catalog) []*Item {
 				delete(it.DownloadURLs, platform)
 			}
 		}
-		it.ID = "community~" + it.ID
+		it.ID, it.Kind = communityPrefix+it.ID, "port"
 		items = append(items, &it)
 	}
 	return items
@@ -48,8 +50,17 @@ func (s *Service) updateCommunity() error {
 		}
 	}
 	for key := range s.state.Resolved {
-		if strings.HasPrefix(key, "community~") && !current[key] {
+		if strings.HasPrefix(key, communityPrefix) && !current[key] {
 			delete(s.state.Resolved, key)
+		}
+	}
+	ids := map[string]bool{}
+	for _, it := range items {
+		ids[it.ID] = true
+	}
+	for key, st := range s.state.Images {
+		if strings.HasPrefix(key, communityPrefix) && !ids[st.ItemID] {
+			delete(s.state.Images, key)
 		}
 	}
 	s.community = items

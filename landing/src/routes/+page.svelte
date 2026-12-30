@@ -152,7 +152,7 @@
     { icon: RefreshCw, t: "Sempre o save mais novo", d: "Ao abrir o app, ele compara o save do aparelho com o da nuvem e baixa o mais recente." },
     { icon: History, t: "Histórico de versões", d: "Corrompeu ou se arrependeu? Volte para qualquer save anterior em dois cliques." },
     { icon: Monitor, t: "PC, notebook e celular", d: "A mesma conta em todos os aparelhos. Começou no PC, continua no Android." },
-    { icon: Shield, t: "Downloads verificados", d: "Tudo sai do nosso servidor, copiado da release oficial e conferido por SHA-256." },
+    { icon: Shield, t: "Downloads verificados", d: "O app baixa a release oficial pelo nosso servidor e confere o arquivo por SHA-256." },
   ];
 </script>
 
@@ -352,7 +352,7 @@
   </details>
   <details>
     <summary>De onde vêm os downloads?</summary>
-    <p>Do nosso servidor. Ele copia a release oficial de cada projeto (GitHub ou site do autor) e confere o arquivo por SHA-256. O link do site oficial fica sempre ao lado, para quem preferir.</p>
+    <p>Aqui no site, direto da origem: a release oficial de cada projeto, no GitHub ou no site do autor. Pelo app, o arquivo chega pelo nosso servidor, que copia ou repassa essa mesma release. O repositório original fica sempre à vista na página de cada port.</p>
   </details>
   <details>
     <summary>O que acontece com meus saves se eu cancelar?</summary>

@@ -17,7 +17,6 @@
     Search,
     FolderPlus,
     Cloud,
-    Star,
     Users,
     ChevronDown,
     RefreshCw,
@@ -44,9 +43,10 @@
   import PortFolders from "./PortFolders.svelte";
   import { loadGameMeta, type GameMeta } from "../gameMeta";
   import ItemArt from "./ItemArt.svelte";
+  import ProjectSource from "./ProjectSource.svelte";
+  import { projectLinks } from "../services/projectLinks";
   import ShotCarousel from "./ShotCarousel.svelte";
   import { coverArt, generatedArt, isRejectedArt } from "../art";
-  import { formatReleased } from "../gameMetaFormat";
   import { liveCatalog } from "../services/catalogApi";
   import { estimateInstallSize, formatApproxBytes } from "../data/installSize";
 
@@ -289,7 +289,8 @@
 
   // ---- página do jogo (estilo launcher): arte, ação principal em destaque e depois as infos
   $: isInstalled = !!installedInfo?.is_installed;
-  $: cover = coverArt(port.projectName, port.images?.cover ?? port.coverUrl);
+  // A mesma capa da grade: a do servidor (de qualquer projeto do jogo), depois a do próprio port
+  $: cover = coverArt(port.projectName, [port, ...options].map((o) => $liveCatalog[o.id]?.images?.cover || o.images?.cover || o.coverUrl).find(Boolean));
   $: logo = generatedArt(port.projectName)?.logo;
   let logoFailed = false;
   // Revisão por IA do servidor: com a gameplay revisada, só entram as screenshots conferidas;
@@ -311,19 +312,20 @@
   $: livePlat = $liveCatalog[port.id]?.platforms?.[currentPlatform];
   $: size = estimateInstallSize(port, currentPlatform, livePlat?.size, livePlat?.assetName);
   let showReqs = false;
+  $: source = projectLinks(port, currentPlatform);
+  async function openLink(url: string) {
+    try {
+      await InstallService.openUrl(url);
+    } catch (e) {
+      errorMessage = "Não foi possível abrir o navegador: " + errorText(e, "");
+    }
+  }
 
-  // Ficha resumida no topo (ocupa o espaço ao lado do título no desktop): o essencial do jogo e do projeto
-  const firstOf = (xs?: string[], n = 2) => (xs?.length ? xs.slice(0, n).join(", ") + (xs.length > n ? "…" : "") : undefined);
-  $: gameFacts = [
-    { k: "Desenvolvedora", v: firstOf(gameMeta?.developers, 1) },
-    { k: "Lançamento", v: formatReleased(gameMeta?.released) },
-    { k: "Gênero", v: firstOf(gameMeta?.genres) },
-    { k: "Série", v: gameMeta?.series },
-  ].filter((f): f is { k: string; v: string } => !!f.v);
+  const OS_NAME: Record<string, string> = { windows: "Windows", linux: "Linux", macos: "macOS", android: "Android", ios: "iOS" };
+  $: rating = port.stats?.externalRatings?.[0];
   $: projectFacts = [
-    { k: "Autor", v: shown?.author ?? port.author },
     { k: "Tipo", v: typeLabel },
-    { k: "Roda em", v: port.supportedOs.map((o) => ({ windows: "Windows", linux: "Linux", macos: "macOS", android: "Android", ios: "iOS" })[o] ?? o).join(", ") },
+    { k: "Roda em", v: port.supportedOs.map((o) => OS_NAME[o] ?? o).join(", ") },
     {
       k: "Espaço",
       v: port.supportedOs.includes(currentPlatform)
@@ -331,7 +333,9 @@
         : undefined,
       title: `Estimativa do espaço depois de instalado. ${size.gameNote}; o port ${livePlat?.size ? "pelo tamanho da release" : "pelo tamanho típico"}.`,
     },
-    { k: "Avaliação", v: port.stats?.externalRatings?.[0]?.playability ? `jogabilidade ${port.stats.externalRatings[0].playability}/${port.stats.externalRatings[0].max ?? 5}` : undefined },
+    { k: "Jogabilidade", v: rating?.playability ? `${rating.playability} de ${rating.max ?? 5}` : undefined },
+    { k: "App", v: isInstalled && apkPackage ? apkPackage : undefined },
+    { k: "Pasta", v: isInstalled && !apkPackage ? installedInfo?.install_dir || undefined : undefined },
   ].filter((f): f is { k: string; v: string; title?: string } => !!f.v);
 </script>
 
@@ -351,83 +355,60 @@
     aria-labelledby="port-modal-title"
     transition:scale={{ start: 0.97, duration: 140 }}
   >
-    <div class="absolute top-3 right-3 z-20">
-      <span class="block rounded-pill bg-night/70 backdrop-blur"><IconButton label="Fechar" variant="ghost" size="sm" icon={X} on:click={close} /></span>
+    <!-- Barra fixa: fechar fica sempre no mesmo lugar, sem cobrir a ação nem o seletor -->
+    <div class="shrink-0 flex items-center gap-2 pl-5 sm:pl-7 pr-2 sm:pr-3 h-14 border-b border-rule bg-panel">
+      <div class="flex items-center gap-1.5 flex-1 min-w-0 overflow-hidden">
+        <Badge variant="action">{port.console}</Badge>
+        <Badge class="hidden min-[420px]:inline-flex">{typeLabel}</Badge>
+        {#if updateVersion}<Badge variant="warn">Atualização {updateVersion}</Badge>
+        {:else if isInstalled}<Badge variant="success">Instalado{installedInfo?.version ? ` · ${installedInfo.version}` : ""}</Badge>{/if}
+      </div>
+      <IconButton label="Fechar" variant="ghost" icon={X} on:click={close} />
     </div>
 
     <div class="overflow-y-auto flex-1 overscroll-contain">
-      <!-- HERO: arte do jogo, título e números -->
+      <!-- HERO: arte e título do jogo; ao lado (abaixo no celular), quem fez o port e o repositório -->
       <header class="relative isolate overflow-hidden">
         {#if backdrop}
-          <img src={backdrop} alt="" aria-hidden="true" class="absolute inset-0 -z-10 h-full w-full object-cover opacity-40 scale-105 blur-[2px]" />
+          <img src={backdrop} alt="" aria-hidden="true" class="absolute inset-0 -z-10 h-full w-full object-cover opacity-30 scale-105 blur-[2px]" />
         {/if}
         <div class="absolute inset-0 -z-10 bg-gradient-to-t from-panel via-panel/85 to-night/40"></div>
-        <div class="sm:hidden flex justify-center pt-2.5"><div class="w-10 h-1 rounded-pill bg-rule-strong"></div></div>
-        <div class="flex items-end gap-4 sm:gap-5 px-5 sm:px-7 pt-10 sm:pt-16 pb-5">
-          <div class="shrink-0 w-24 sm:w-32 rounded-md overflow-hidden shadow-2xl ring-1 ring-rule-strong">
-            <ItemArt fluid shape="cover" title={port.projectName} seed={port.console} label={port.console} sources={cover} />
-          </div>
-          <div class="min-w-0 flex-1 pb-0.5">
-            <div class="flex items-center gap-1.5 flex-wrap mb-2">
-              <Badge variant="action">{port.console}</Badge>
-              <Badge>{typeLabel}</Badge>
-              {#if isInstalled}<Badge variant="success">Instalado{installedInfo?.version ? ` · ${installedInfo.version}` : ""}</Badge>{/if}
-              {#if updateVersion}<Badge variant="warn">Atualização {updateVersion}</Badge>{/if}
+        <div class="grid gap-5 md:grid-cols-[minmax(0,1fr)_320px] md:items-start px-5 sm:px-7 py-5 sm:py-6">
+          <div class="flex items-start gap-4 sm:gap-5 min-w-0">
+            <div class="shrink-0 w-24 sm:w-36 rounded-md overflow-hidden shadow-2xl ring-1 ring-rule-strong">
+              <ItemArt fluid shape="cover" title={port.projectName} seed={port.console} label={port.console} sources={cover} />
             </div>
-            {#if logo && !logoFailed}
-              <h2 id="port-modal-title" class="sr-only">{port.projectName}</h2>
-              <img src={logo} alt={port.projectName} class="max-h-16 sm:max-h-20 max-w-[min(100%,360px)] object-contain object-left drop-shadow-lg" on:error={() => (logoFailed = true)} />
-            {:else}
-              <h2 id="port-modal-title" class="text-2xl sm:text-3xl font-display font-bold text-ink leading-tight">{port.projectName}</h2>
-            {/if}
-            <p class="text-sm text-ink-2 mt-1.5 truncate">
-              <span class="font-semibold text-ink">{shownName}</span>
-              <span class="text-muted"> por {shown?.author ?? port.author}</span>
-            </p>
-            <div class="flex items-center gap-3 flex-wrap mt-2 text-xs text-muted">
-              {#if port.stats?.stars}
-                <span class="inline-flex items-center gap-1"><Star class="w-3.5 h-3.5 text-warn" />{port.stats.stars.toLocaleString("pt-BR")}</span>
+            <div class="min-w-0 flex-1">
+              {#if logo && !logoFailed}
+                <h2 id="port-modal-title" class="sr-only">{port.projectName}</h2>
+                <img src={logo} alt="" class="max-h-16 sm:max-h-20 max-w-[min(100%,300px)] object-contain object-left drop-shadow-lg" on:error={() => (logoFailed = true)} />
+              {:else}
+                <h2 id="port-modal-title" class="text-xl sm:text-2xl font-display font-bold text-ink leading-tight [overflow-wrap:anywhere]">{port.projectName}</h2>
               {/if}
+              <p class="text-sm font-semibold text-ink mt-2 [overflow-wrap:anywhere]">{shownName}</p>
               {#if runsPct !== null && reports}
-                <span class="inline-flex items-center gap-1"><Users class="w-3.5 h-3.5" />{runsPct}% rodou bem · {reports.runs + reports.issues + reports.broken} relatos</span>
+                <p class="mt-1.5 flex items-start gap-1.5 text-xs text-ink-2">
+                  <Users class="w-3.5 h-3.5 shrink-0 mt-px" />{runsPct}% rodou bem, em {reports.runs + reports.issues + reports.broken} relatos
+                </p>
               {/if}
-              <span>{port.supportedOs.map((o) => ({ windows: "Windows", linux: "Linux", macos: "macOS", android: "Android", ios: "iOS" })[o] ?? o).join(" · ")}</span>
+              {#if gameMeta?.summary}
+                <div class="hidden sm:block mt-3"><p class="text-xs text-ink-2 leading-relaxed line-clamp-5" title={gameMeta.summary}>{gameMeta.summary}</p></div>
+              {/if}
             </div>
-            {#if gameMeta?.summary}
-              <div class="hidden md:block mt-3 max-w-xl">
-                <p class="text-xs text-ink-2 leading-relaxed line-clamp-3" title={gameMeta.summary}>{gameMeta.summary}</p>
-              </div>
-            {/if}
           </div>
-
-          <!-- Ficha resumida: jogo original + projeto, no espaço livre à direita (desktop) -->
-          <aside class="hidden md:block shrink-0 w-72 self-stretch rounded-md border border-rule bg-night/60 backdrop-blur p-4 text-xs" aria-label="Ficha resumida">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-faint mb-2">Jogo original</p>
-            {#if metaLoading}
-              <div class="space-y-2" aria-hidden="true">
-                {#each [70, 55, 62] as w}<div class="h-3 rounded bg-panel-2 animate-pulse" style:width="{w}%"></div>{/each}
-              </div>
-            {:else if gameFacts.length}
-              <dl class="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1.5">
-                {#each gameFacts as f (f.k)}
-                  <dt class="text-muted whitespace-nowrap">{f.k}</dt><dd class="text-ink line-clamp-2 break-words" title={f.v}>{f.v}</dd>
-                {/each}
-              </dl>
-            {:else}
-              <p class="text-muted">Sem ficha técnica ainda.</p>
-            {/if}
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-faint mt-4 mb-2">Projeto</p>
-            <dl class="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1.5">
-              {#each projectFacts as f (f.k)}
-                <dt class="text-muted whitespace-nowrap">{f.k}</dt><dd class="text-ink line-clamp-2 break-words" title={"title" in f && f.title ? f.title : f.v}>{f.v}</dd>
-              {/each}
-            </dl>
-          </aside>
+          <ProjectSource
+            links={source}
+            stars={shown ? undefined : port.stats?.stars}
+            version={livePlat?.version}
+            publishedAt={livePlat?.publishedAt}
+            releasePage={livePlat?.releasePage}
+            onopen={openLink}
+          />
         </div>
       </header>
 
       <!-- AÇÃO PRINCIPAL: fica presa no topo ao rolar -->
-      <div class="sticky top-0 z-10 border-y border-rule bg-panel/95 backdrop-blur px-5 sm:px-7 py-4 space-y-3">
+      <div class="sticky top-0 z-10 border-y border-rule bg-panel/95 backdrop-blur px-5 sm:px-7 py-3 space-y-2">
         <div class="flex items-center gap-3 flex-wrap">
           {#if busy && progress}
             <div class="flex-1 min-w-[240px]">
@@ -467,7 +448,7 @@
           {:else}
             <div class="notice notice-warn flex-1">
               <Info class="w-4 h-4 shrink-0 mt-0.5" />
-              <span>Este projeto não tem versão para este {deviceWord}. {options.length > 1 ? "Escolha outro projeto ao lado." : ""}</span>
+              <span>Este projeto não tem versão para este {deviceWord}. {options.length > 1 ? "Escolha outro projeto na lista." : ""}</span>
             </div>
           {/if}
 
@@ -492,7 +473,7 @@
         </div>
 
         {#if step === 1 && !busy && plan.mode !== "unavailable"}
-          <p class="text-xs text-muted leading-relaxed">{plan.detail}</p>
+          <p class="hidden sm:block text-xs text-muted leading-relaxed">{plan.detail}</p>
         {/if}
         {#if errorMessage}
           <div class="notice notice-danger" role="alert">
@@ -570,36 +551,26 @@
           {/if}
         {/key}
 
-        <ShotCarousel shots={screenshots} title={port.projectName} loading={metaLoading} />
-
         <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div class="min-w-0">
+          <div class="min-w-0 space-y-8">
+            <ShotCarousel shots={screenshots} title={port.projectName} loading={metaLoading} />
             <GameDetails meta={gameMeta} title={port.projectName} loading={metaLoading} error={metaError} onretry={fetchMeta} headingLevel={3} showShots={false} />
           </div>
 
-          <aside class="space-y-4 min-w-0" aria-labelledby="project-info-title">
-            <h3 id="project-info-title" class="text-sm font-display font-bold text-ink">Sobre o projeto</h3>
-            <p class="text-sm text-ink-2 leading-relaxed">{port.description}</p>
+          <aside class="space-y-4 min-w-0 order-first lg:order-none" aria-labelledby="project-info-title">
+            <h3 id="project-info-title" class="text-sm font-display font-bold text-ink">Sobre o port</h3>
+            <p class="text-sm text-ink-2 leading-relaxed [overflow-wrap:anywhere]">{port.description}</p>
             {#if port.longDescription}<p class="text-xs text-muted leading-relaxed">{port.longDescription}</p>{/if}
             {#if notice}
               <div class="notice notice-warn"><Info class="w-4 h-4 shrink-0 mt-0.5" /><span>{notice}</span></div>
             {/if}
             <dl class="grid grid-cols-[auto,1fr] gap-x-4 gap-y-2 text-xs">
-              <dt class="text-muted">Autor</dt><dd class="text-ink-2 truncate">{shown?.author ?? port.author}</dd>
-              {#if shown?.repo ?? port.githubRepo}
-                <dt class="text-muted">Código</dt>
-                <dd class="truncate"><a class="text-ink-2 hover:text-action-hover underline-offset-2 hover:underline" href={`https://github.com/${shown?.repo ?? port.githubRepo}`} target="_blank" rel="noreferrer">{shown?.repo ?? port.githubRepo}</a></dd>
-              {/if}
-              {#if isInstalled}
-                {#if apkPackage}
-                  <dt class="text-muted">App</dt><dd class="text-ink-2 truncate font-mono">{apkPackage}</dd>
-                {:else}
-                  <dt class="text-muted">Pasta</dt><dd class="text-ink-2 truncate font-mono" title={installedInfo?.install_dir}>{installedInfo?.install_dir || "—"}</dd>
-                {/if}
-              {/if}
+              {#each projectFacts as f (f.k)}
+                <dt class="text-muted whitespace-nowrap">{f.k}</dt><dd class="text-ink-2 [overflow-wrap:anywhere]" title={f.title}>{f.v}</dd>
+              {/each}
             </dl>
             {#if shown}
-              <p class="text-[11px] text-faint">Neste sistema o build vem de outro projeto do mesmo jogo. Nos demais: {port.name}, de {port.author}.</p>
+              <p class="text-xs text-muted">Neste sistema o build vem de outro projeto do mesmo jogo. Nos demais: {port.name}, de {port.author}.</p>
             {/if}
 
             <div class="rounded-md border border-rule">

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
@@ -41,6 +42,7 @@ var errNotModified = errors.New("not modified")
 type apiRelease struct {
 	TagName     string    `json:"tag_name"`
 	HTMLURL     string    `json:"html_url"`
+	Draft       bool      `json:"draft"`
 	PublishedAt time.Time `json:"published_at"`
 	Assets      []struct {
 		Name               string    `json:"name"`
@@ -96,13 +98,46 @@ func (s *Service) fetchRelease(ctx context.Context, ref SourceRef, prev *SourceS
 }
 
 func (s *Service) fetchGitHubAPI(ctx context.Context, ref SourceRef, prev *SourceState) (*fetchedRelease, error) {
-	u := fmt.Sprintf("%s/repos/%s/releases/latest", s.cfg.GitHubAPI, ref.Repo)
 	if ref.Tag != "" {
-		u = fmt.Sprintf("%s/repos/%s/releases/tags/%s", s.cfg.GitHubAPI, ref.Repo, url.PathEscape(ref.Tag))
+		var r apiRelease
+		etag, err := s.gitHubJSON(ctx, fmt.Sprintf("/repos/%s/releases/tags/%s", ref.Repo, url.PathEscape(ref.Tag)), prev, &r)
+		if err != nil {
+			return nil, err
+		}
+		return r.toFetched(etag), nil
 	}
-	req, err := s.newRequest(ctx, http.MethodGet, u)
+	var r apiRelease
+	etag, err := s.gitHubJSON(ctx, fmt.Sprintf("/repos/%s/releases/latest", ref.Repo), prev, &r)
+	if err == nil {
+		return r.toFetched(etag), nil
+	}
+	var he *httpStatusError
+	if !errors.As(err, &he) || he.StatusCode != http.StatusNotFound {
+		return nil, err
+	}
+	// "latest" never answers with a pre-release, and many ports only publish those: take the newest one with files.
+	var list []apiRelease
+	etag, err = s.gitHubJSON(ctx, fmt.Sprintf("/repos/%s/releases?per_page=10", ref.Repo), prev, &list)
 	if err != nil {
 		return nil, err
+	}
+	for i := range list {
+		if !list[i].Draft && len(list[i].Assets) > 0 {
+			return list[i].toFetched(etag), nil
+		}
+	}
+	return nil, fmt.Errorf("nenhuma release com arquivos em %s", ref.Repo)
+}
+
+// gitHubJSON GETs one API path, conditionally when prev has an ETag, and decodes it into out. Once the API says the
+// quota is over, it is left alone until the quota comes back.
+func (s *Service) gitHubJSON(ctx context.Context, path string, prev *SourceState, out any) (string, error) {
+	if time.Now().Unix() < s.gitHubPause.Load() {
+		return "", errGitHubPaused
+	}
+	req, err := s.newRequest(ctx, http.MethodGet, s.cfg.GitHubAPI+path)
+	if err != nil {
+		return "", err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	if s.cfg.GitHubToken != "" {
@@ -113,25 +148,33 @@ func (s *Service) fetchGitHubAPI(ctx context.Context, ref SourceRef, prev *Sourc
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode == http.StatusNotModified:
-		return nil, errNotModified
+		return "", errNotModified
 	case resp.StatusCode != http.StatusOK:
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-		return nil, fmt.Errorf("GitHub API %s", resp.Status)
+		if isRateLimited(resp) {
+			s.gitHubPause.Store(time.Now().Add(retryAfter(resp.Header, 15*time.Minute)).Unix())
+		}
+		return "", &httpStatusError{URL: "GitHub API", StatusCode: resp.StatusCode, Status: resp.Status, RateLimit: isRateLimited(resp)}
 	}
-	var r apiRelease
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&r); err != nil {
-		return nil, err
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(out); err != nil {
+		return "", err
 	}
-	return r.toFetched(resp.Header.Get("ETag")), nil
+	return resp.Header.Get("ETag"), nil
 }
 
+var errGitHubPaused = errors.New("GitHub API em pausa (limite de requisições)")
+
+// escapeTag keeps the slashes of tags like "releases/1.2": GitHub's pages do not accept %2F.
+func escapeTag(tag string) string { return strings.ReplaceAll(url.PathEscape(tag), "%2F", "/") }
+
 var (
-	tagFromURL = regexp.MustCompile(`/([^/]+/[^/]+)/releases/tag/([^/?#]+)`)
+	tagFromURL = regexp.MustCompile(`/([^/]+/[^/]+)/releases/tag/([^?#]+)`)
+	atomTagRE  = regexp.MustCompile(`href="[^"]*/releases/tag/([^"?#]+)"`)
 	assetHref  = regexp.MustCompile(`href="(/[^"]+/releases/download/[^"]+)"`)
 )
 
@@ -150,7 +193,7 @@ func (s *Service) fetchGitHubHTML(ctx context.Context, ref SourceRef, prev *Sour
 		resp.Body.Close()
 		m := tagFromURL.FindStringSubmatch(resp.Header.Get("Location"))
 		if m == nil {
-			return nil, fmt.Errorf("nenhuma release publicada em %s", ref.Repo)
+			return s.fetchGitHubPrerelease(ctx, ref, prev)
 		}
 		repo = m[1]
 		tag, _ = url.PathUnescape(m[2])
@@ -158,7 +201,7 @@ func (s *Service) fetchGitHubHTML(ctx context.Context, ref SourceRef, prev *Sour
 			return nil, errNotModified // same tag: nothing else to fetch
 		}
 	}
-	req, err := s.newRequest(ctx, http.MethodGet, fmt.Sprintf("%s/%s/releases/expanded_assets/%s", s.cfg.GitHubWeb, repo, url.PathEscape(tag)))
+	req, err := s.newRequest(ctx, http.MethodGet, fmt.Sprintf("%s/%s/releases/expanded_assets/%s", s.cfg.GitHubWeb, repo, escapeTag(tag)))
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +217,7 @@ func (s *Service) fetchGitHubHTML(ctx context.Context, ref SourceRef, prev *Sour
 	if err != nil {
 		return nil, err
 	}
-	out := &fetchedRelease{Tag: tag, ReleasePage: fmt.Sprintf("%s/%s/releases/tag/%s", s.cfg.GitHubWeb, repo, url.PathEscape(tag))}
+	out := &fetchedRelease{Tag: tag, ReleasePage: fmt.Sprintf("%s/%s/releases/tag/%s", s.cfg.GitHubWeb, repo, escapeTag(tag))}
 	seen := map[string]bool{}
 	for _, m := range assetHref.FindAllStringSubmatch(string(body), -1) {
 		p := m[1]
@@ -189,6 +232,37 @@ func (s *Service) fetchGitHubHTML(ctx context.Context, ref SourceRef, prev *Sour
 		return nil, fmt.Errorf("release %s de %s sem arquivos", tag, repo)
 	}
 	return out, nil
+}
+
+// fetchGitHubPrerelease reads the repository's feed, which lists pre-releases too, and returns the newest release
+// with files (the feed also has plain tags, which have none).
+func (s *Service) fetchGitHubPrerelease(ctx context.Context, ref SourceRef, prev *SourceState) (*fetchedRelease, error) {
+	req, err := s.newRequest(ctx, http.MethodGet, fmt.Sprintf("%s/%s/releases.atom", s.cfg.GitHubWeb, ref.Repo))
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("GitHub %s", resp.Status)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, err
+	}
+	for i, m := range atomTagRE.FindAllStringSubmatch(string(body), 5) {
+		tag, _ := url.PathUnescape(html.UnescapeString(m[1]))
+		if i == 0 && prev != nil && prev.Tag == tag && len(prev.Assets) > 0 {
+			return nil, errNotModified
+		}
+		if rel, err := s.fetchGitHubHTML(ctx, SourceRef{Provider: ref.Provider, Repo: ref.Repo, Tag: tag}, nil); err == nil {
+			return rel, nil
+		}
+	}
+	return nil, fmt.Errorf("nenhuma release publicada em %s", ref.Repo)
 }
 
 func (s *Service) fetchGitea(ctx context.Context, ref SourceRef, prev *SourceState) (*fetchedRelease, error) {

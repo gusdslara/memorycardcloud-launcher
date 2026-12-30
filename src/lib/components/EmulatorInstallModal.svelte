@@ -11,9 +11,7 @@
     AlertCircle,
     Info,
     HardDrive,
-    Sparkles,
     ExternalLink,
-    Check,
     Key,
   } from "lucide-svelte";
   import type { EmulatorItem, InstalledEmulator } from "../types/emulators";
@@ -24,6 +22,11 @@
   import type { InstallProgress } from "../types/install";
   import { games as gamesStore } from "../stores/games";
   import { KeysService } from "../services/keysService";
+  import ItemArt from "./ItemArt.svelte";
+  import ProjectSource from "./ProjectSource.svelte";
+  import { logoArt } from "../art";
+  import { liveCatalog } from "../services/catalogApi";
+  import { projectLinks } from "../services/projectLinks";
   import InstallProgressBar from "./InstallProgressBar.svelte";
   import { Button, IconButton, Badge } from "./ui";
 
@@ -49,6 +52,14 @@
   let openedMessage = "";
   $: plan = getInstallPlan(emulator, currentPlatform);
   $: void targetPlatform;
+  $: livePlat = $liveCatalog[emulator.id]?.platforms?.[currentPlatform];
+  async function openLink(url: string) {
+    try {
+      await InstallService.openUrl(url);
+    } catch (e: any) {
+      errorMessage = typeof e === "string" ? e : e?.message || "Não foi possível abrir o navegador.";
+    }
+  }
 
   async function handleInstall(sideload?: SideloadTarget) {
     isInstalling = true;
@@ -143,41 +154,28 @@
     aria-modal="true"
     aria-labelledby="emulator-modal-title"
   >
-    <!-- Mobile drag handle -->
-    <div class="sm:hidden flex justify-center pt-2.5 pb-1 bg-panel shrink-0">
-      <div class="w-10 h-1 rounded-pill bg-rule-strong"></div>
-    </div>
-
-    <!-- Modal Header -->
-    <header class="px-5 py-4 border-b border-rule bg-panel flex items-start justify-between gap-3 shrink-0">
+    <header class="shrink-0 flex items-center gap-3 pl-5 pr-2 sm:pr-3 py-3 border-b border-rule bg-panel">
+      <ItemArt shape="logo" size={48} title={emulator.name} seed={emulator.system} sources={logoArt(emulator.id, $liveCatalog[emulator.id]?.images?.logo ?? emulator.images?.logo)} />
       <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-          <Badge variant="action">{emulator.system}</Badge>
-          <Badge variant="default">Por {emulator.author}</Badge>
-          {#if installedInfo?.is_installed}
-            <Badge variant="success" icon={Check}>Instalado</Badge>
-          {/if}
-        </div>
-        <h2 id="emulator-modal-title" class="text-xl font-display font-bold text-ink tracking-tight truncate">
-          {emulator.name}
-        </h2>
+        <h2 id="emulator-modal-title" class="text-lg font-display font-bold text-ink leading-tight [overflow-wrap:anywhere]">{emulator.name}</h2>
+        <p class="text-xs text-muted mt-0.5">{emulator.system}{installedInfo?.is_installed ? ` · Instalado${installedInfo.version ? ` (${installedInfo.version})` : ""}` : ""}</p>
       </div>
-
-      <IconButton label="Fechar" variant="ghost" size="sm" icon={X} on:click={close} />
+      <IconButton label="Fechar" variant="ghost" icon={X} on:click={close} />
     </header>
 
     <!-- Modal Content -->
-    <div class="p-5 space-y-5 overflow-y-auto flex-1 text-sm text-ink-2">
-      <!-- Description -->
-      <div class="card bg-panel-2 space-y-2">
-        <p class="text-ink leading-relaxed">
-          {emulator.description}
-        </p>
-        {#if emulator.longDescription}
-          <p class="text-xs text-muted leading-relaxed">
-            {emulator.longDescription}
-          </p>
-        {/if}
+    <div class="p-5 space-y-5 overflow-y-auto flex-1 overscroll-contain text-sm text-ink-2">
+      <ProjectSource
+        links={projectLinks(emulator, currentPlatform)}
+        version={livePlat?.version}
+        publishedAt={livePlat?.publishedAt}
+        releasePage={livePlat?.releasePage}
+        onopen={openLink}
+      />
+
+      <div class="space-y-2">
+        <p class="text-ink leading-relaxed">{emulator.description}</p>
+        {#if emulator.longDescription}<p class="text-xs text-muted leading-relaxed">{emulator.longDescription}</p>{/if}
       </div>
 
       <!-- Feature Tags -->
@@ -215,22 +213,22 @@
               </div>
               <div class="space-y-1">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <h4 class="font-display font-bold text-ink text-sm">
-                    Requisitos de BIOS, Firmware e Chaves
-                  </h4>
+                  <h3 class="font-display font-bold text-ink text-sm">
+                    BIOS, firmware e chaves
+                  </h3>
                   <Badge variant={hasRequiredBios ? (biosReady ? "success" : "warn") : "action"}>
                     {#if hasRequiredBios}
-                      {biosReady ? "BIOS Instalada & Pronta" : "Requer Arquivos Externos"}
+                      {biosReady ? "BIOS pronta" : "Precisa de arquivos seus"}
                     {:else}
-                      Opcional / Recomendado
+                      Opcional
                     {/if}
                   </Badge>
                 </div>
                 <p class="text-xs text-ink-2 leading-relaxed">
                   {#if hasRequiredBios}
-                    Para inicializar e rodar jogos comerciais neste emulador, você precisa fornecer as BIOS ou chaves proprietárias extraídas legalmente do seu console original.
+                    Para abrir jogos comerciais, este emulador precisa da BIOS ou das chaves tiradas do seu próprio console.
                   {:else}
-                    Este emulador possui BIOS HLE de código aberto embutida, mas arquivos oficiais da fabricante são recomendados para compatibilidade máxima com certos jogos.
+                    O emulador já traz uma BIOS aberta. A oficial, do seu console, melhora a compatibilidade com alguns jogos.
                   {/if}
                 </p>
               </div>
@@ -303,32 +301,19 @@
                 <span>Nenhuma BIOS encontrada na pasta. Copie os arquivos acima para a pasta de BIOS antes de jogar.</span>
               </div>
               <Button variant="ghost" size="sm" on:click={handleOpenBiosFolder}>
-                Abrir Pasta de BIOS
+                Abrir pasta de BIOS
               </Button>
             </div>
           {/if}
         </div>
       {/if}
 
-      <!-- MemoryCard.cloud Automatic Integration Card -->
-      <div class="card bg-panel-2 border-action-border space-y-3">
-        <div class="flex items-start gap-3">
-          <div class="p-2.5 rounded-md bg-action-bg text-action border border-action-border shrink-0">
-            <Sparkles class="w-5 h-5" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <h4 class="font-display font-bold text-ink text-sm mb-1 flex items-center gap-1.5">
-              <span>Configuração Automática de Memory Cards e Saves</span>
-            </h4>
-            <p class="text-xs text-ink-2 leading-relaxed">
-              O instalador configura este emulador com modo portátil e diretório de saves isolado.
-              O MemoryCard.cloud reconhece e adiciona este diretório automaticamente à sua lista de backups e sincronização em nuvem!
-            </p>
-            <div class="mt-2.5 inline-flex items-center gap-2 text-xs font-medium text-ink bg-night px-3 py-1.5 rounded-sm border border-rule">
-              <HardDrive class="w-3.5 h-3.5 text-action shrink-0" />
-              <span>{emulator.saveSubpathDescription}</span>
-            </div>
-          </div>
+      <!-- Saves: o que o app faz sozinho -->
+      <div class="flex items-start gap-3">
+        <HardDrive class="w-5 h-5 text-action shrink-0 mt-0.5" />
+        <div class="min-w-0">
+          <h3 class="font-display font-bold text-ink text-sm">Saves no backup automático</h3>
+          <p class="text-xs leading-relaxed mt-1">O app configura a pasta de saves e já a coloca no backup. {emulator.saveSubpathDescription}</p>
         </div>
       </div>
 
@@ -360,14 +345,14 @@
         <div class="notice notice-success flex-col gap-2" transition:slide>
           <div class="flex items-center gap-2 font-bold text-sm">
             <CheckCircle2 class="w-4 h-4 shrink-0" />
-            <span>Instalado e Monitorado com Sucesso!</span>
+            <span>Instalado, com backup ligado</span>
           </div>
           <p class="text-xs">
-            O emulador está pronto para uso e seus cartões de memória/saves já estão configurados no MemoryCard.cloud para backup automático.
+            Pode abrir: os saves e memory cards já entram no backup automático.
           </p>
           {#if configuredSavePath}
             <div class="tag break-all">
-              Diretório Monitorado: {configuredSavePath}
+              Pasta no backup: {configuredSavePath}
             </div>
           {/if}
         </div>
@@ -378,7 +363,7 @@
         <div class="notice notice-danger" transition:slide role="alert">
           <AlertCircle class="w-5 h-5 shrink-0 mt-0.5" />
           <div class="space-y-1">
-            <p class="font-bold text-sm">Ops! Algo deu errado</p>
+            <p class="font-bold text-sm">Não deu certo</p>
             <p class="text-xs">{errorMessage}</p>
           </div>
         </div>
@@ -387,33 +372,6 @@
 
     <!-- Modal Footer Actions -->
     <footer class="px-5 py-3.5 border-t border-rule bg-night/60 flex items-center justify-between gap-2.5 shrink-0 flex-wrap">
-      <div class="flex items-center gap-1.5">
-        {#if emulator.websiteUrl}
-          <Button
-            variant="ghost"
-            size="sm"
-            href={emulator.websiteUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            icon={ExternalLink}
-          >
-            Site Oficial
-          </Button>
-        {/if}
-        {#if emulator.githubRepo}
-          <Button
-            variant="ghost"
-            size="sm"
-            href={`https://github.com/${emulator.githubRepo}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            icon={ExternalLink}
-          >
-            GitHub
-          </Button>
-        {/if}
-      </div>
-
       <div class="flex items-center gap-2 ml-auto flex-wrap justify-end">
         {#if installedInfo?.is_installed && !updateVersion}
           {#if emulator.biosRequirements && emulator.biosRequirements.length > 0}
@@ -428,10 +386,10 @@
             </Button>
           {/if}
           <Button variant="quiet" size="sm" icon={Folder} on:click={handleOpenFolder}>
-            Abrir Pasta
+            Abrir pasta
           </Button>
           <Button variant="primary" size="sm" icon={Play} on:click={handleLaunch}>
-            Iniciar Emulador
+            Abrir emulador
           </Button>
         {:else}
           <Button variant="ghost" size="sm" on:click={close} disabled={isInstalling}>

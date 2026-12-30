@@ -7,7 +7,7 @@
 import { COVER_SOURCES, LOGO_SOURCES, artKey } from "./data/artSources";
 import { GENERATED_ART, type GeneratedArt } from "./data/artSources.generated";
 import { gameKey } from "./data/gameKey";
-import { isRejectedArt, isVerifiedCover } from "./artReview";
+import { isRejectedArt, isVerifiedCover, serverCoverFit } from "./artReview";
 export { noteArtReview, isRejectedArt } from "./artReview";
 
 export interface ArtRef {
@@ -51,12 +51,12 @@ export function coverArt(projectName: string, scraped?: string): ArtRef[] {
   const out: ArtRef[] = [];
   // Capa conferida pela revisão do servidor vem antes de tudo; a do pacote fica só como reserva.
   const verified = isVerifiedCover(scraped);
-  if (verified) out.push({ url: scraped!, fit: "cover" });
+  if (verified) out.push({ url: scraped!, fit: serverCoverFit(scraped!) });
   // A capa do pacote é a mesma da fonte curada: se a revisão rejeitou essa fonte, ela sai também.
   const curated = COVER_SOURCES[projectName];
   const bundledOk = !!bundled && !isRejectedArt(curated?.url);
   if (bundledOk && isBoxArt) out.push({ url: bundled!, fit: "cover" });
-  if (scraped && !verified) out.push({ url: scraped, fit: "cover" });
+  if (scraped && !verified) out.push({ url: scraped, fit: serverCoverFit(scraped) });
   // Curada mas ainda não baixada para o pacote (npm run art:fetch): usa a URL de origem direto
   if (!bundled && curated?.url) out.push({ url: curated.url, fit: curated.fit ?? "cover" });
   for (const c of generatedArt(projectName)?.covers ?? []) out.push({ url: c.url, fit: c.fit });

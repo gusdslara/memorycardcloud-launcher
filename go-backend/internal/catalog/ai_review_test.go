@@ -34,6 +34,11 @@ func solidPNG(c color.RGBA) []byte {
 	for i := 0; i < len(img.Pix); i += 4 {
 		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = c.R, c.G, c.B, c.A
 	}
+	for i := 0; i < 200*img.Stride; i += 4 { // a title band, away from the sampled corner: a flat image is not a cover
+		if x := i % img.Stride / 4; x > 300 {
+			img.Pix[i], img.Pix[i+1], img.Pix[i+2] = 255, 255, 255
+		}
+	}
 	var b bytes.Buffer
 	png.Encode(&b, img)
 	return b.Bytes()

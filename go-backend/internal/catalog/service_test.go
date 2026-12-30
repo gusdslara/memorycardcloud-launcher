@@ -107,7 +107,7 @@ func newFakeUpstream(t *testing.T) *fakeUpstream {
 		}
 		w.Header().Set("ETag", etag)
 		w.Header().Set("Content-Type", "image/png")
-		io.WriteString(w, "PNG:"+r.URL.Path)
+		w.Write(testPNG(200, 300, r.URL.Path))
 	})
 	f.srv = httptest.NewServer(mux)
 	t.Cleanup(f.srv.Close)

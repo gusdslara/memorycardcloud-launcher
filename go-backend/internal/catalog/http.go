@@ -111,15 +111,17 @@ func (s *Service) handleItem(w http.ResponseWriter, r *http.Request) {
 }
 
 type statusResponse struct {
-	Running  bool                    `json:"running"`
-	LastRun  RunStats                `json:"lastRun"`
-	Items    int                     `json:"items"`
-	Sources  int                     `json:"sources"`
-	Mirrored int                     `json:"mirrored"`
-	Images   int                     `json:"images"`
-	Problems map[string]string       `json:"problems,omitempty"`
-	Next     map[string]time.Time    `json:"nextChecks,omitempty"`
-	Stats    map[string]*SourceState `json:"-"`
+	Running  bool     `json:"running"`
+	LastRun  RunStats `json:"lastRun"`
+	Items    int      `json:"items"`
+	Sources  int      `json:"sources"`
+	Mirrored int      `json:"mirrored"`
+	Images   int      `json:"images"`
+	// PortsWithoutCover counts ports (community ones included) with no stored cover; it should be 0.
+	PortsWithoutCover int                     `json:"portsWithoutCover"`
+	Problems          map[string]string       `json:"problems,omitempty"`
+	Next              map[string]time.Time    `json:"nextChecks,omitempty"`
+	Stats             map[string]*SourceState `json:"-"`
 }
 
 func (s *Service) Status() statusResponse {
@@ -127,7 +129,20 @@ func (s *Service) Status() statusResponse {
 	defer s.mu.Unlock()
 	st := statusResponse{Running: s.running.Load(), LastRun: s.lastRun, Items: len(s.Catalog().Items), Problems: map[string]string{}, Next: map[string]time.Time{}}
 	st.Sources = len(s.state.Sources)
+	items := append(append([]*Item{}, s.Catalog().Items...), s.community...)
+	for _, it := range items {
+		if img := s.state.Images[imageKey(it.ID, "cover")]; it.Kind == "port" && (img == nil || img.SHA256 == "") {
+			st.PortsWithoutCover++
+		}
+	}
+	active := map[string]bool{}
+	for _, ref := range (&Catalog{Items: items}).Sources() {
+		active[ref.Key] = true
+	}
 	for k, src := range s.state.Sources {
+		if !active[k] {
+			continue // the port left the catalog: nobody checks this feed any more
+		}
 		if src.LastError != "" {
 			st.Problems[k] = src.LastError
 		}

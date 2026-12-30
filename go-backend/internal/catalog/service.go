@@ -61,6 +61,11 @@ type Config struct {
 	OpenAIAPI     string
 	GeminiAPI     string
 	SteamStoreAPI string
+	SteamItemsAPI string // IStoreBrowseService/GetItems: names, developers and artwork, no key
+	SteamAssets   string
+	GitHubCards   string
+	// AllowPrivateHosts lets project images come from any address (tests only).
+	AllowPrivateHosts bool
 }
 
 func envDur(k string, def time.Duration) time.Duration {
@@ -146,6 +151,9 @@ func ConfigFromEnv() Config {
 		OpenAIAPI:          envOr("OPENAI_BASE_URL", "https://api.openai.com/v1"),
 		GeminiAPI:          envOr("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"),
 		SteamStoreAPI:      "https://store.steampowered.com/api",
+		SteamItemsAPI:      "https://api.steampowered.com/IStoreBrowseService/GetItems/v1",
+		SteamAssets:        "https://shared.cloudflare.steamstatic.com/store_item_assets",
+		GitHubCards:        "https://opengraph.githubassets.com",
 	}
 }
 
@@ -192,6 +200,9 @@ type Service struct {
 	runtimeCatalog atomic.Pointer[Catalog]
 	cat            *Catalog
 	client         *http.Client
+	imgHTTP        *http.Client // image lookups: paced per host (covers.go)
+	siblings       siblingIndex
+	gitHubPause    atomic.Int64 // unix time until which the GitHub API refuses us (fetch.go)
 	blobs          blobStore
 
 	mu      sync.Mutex
@@ -249,6 +260,7 @@ func New(cfg Config) (*Service, error) {
 		trigger: make(chan bool, 1),
 		jobs:    map[string]time.Time{},
 	}
+	s.imgHTTP = &http.Client{Timeout: 90 * time.Second, Transport: newPoliteTransport(s.client.Transport)}
 	if n := len(st.Runs); n > 0 {
 		s.lastRun = st.Runs[n-1]
 	}
@@ -531,11 +543,11 @@ func (s *Service) refresh(ctx context.Context, force bool, trigger string) (RunS
 	}
 
 	// 4) images
-	for i, it := range s.Catalog().Items {
+	for i, it := range items {
 		if ctx.Err() != nil {
 			break
 		}
-		s.setProgress("images", i, len(s.Catalog().Items), it.ID)
+		s.setProgress("images", i, len(items), it.ID)
 		for _, kind := range imageKinds(it) {
 			r := s.checkImage(ctx, it, kind, now, false)
 			if !r.Checked {
@@ -549,6 +561,10 @@ func (s *Service) refresh(ctx context.Context, force bool, trigger string) (RunS
 				stats.ImagesFound++
 			default:
 				stats.ImagesFailed++
+			}
+			// A first pass over many ports takes a while: publish what is ready and survive a restart.
+			if stats.ImagesChecked%25 == 0 {
+				s.saveAndPublish()
 			}
 		}
 	}
@@ -836,6 +852,9 @@ type liveImages struct {
 	Gameplay string `json:"gameplay,omitempty"`
 	Logo     string `json:"logo,omitempty"`
 	Cover    string `json:"cover,omitempty"`
+	// CoverFit = how to show Cover: "cover" (upright box art, may fill the card) or "contain" (landscape art,
+	// logo, icon or a picture of the project: show it whole).
+	CoverFit string `json:"coverFit,omitempty"`
 	// AI review (ai_review.go): CoverVerified = the cover was approved; Reviewed = the gameplay was
 	// reviewed, so Shots is the verified list (use it instead of bundled screenshots);
 	// Rejected = image URLs that are NOT this game's cover/gameplay (hide them from bundled data too).
@@ -876,7 +895,10 @@ func (s *Service) liveLocked(it *Item) liveInfo {
 			if kind == "logo" {
 				info.Images.Logo = u
 			} else {
-				info.Images.Cover = u
+				info.Images.Cover, info.Images.CoverFit = u, img.Fit
+				if img.Fit == "" {
+					info.Images.CoverFit = coverFit(it, img)
+				}
 			}
 		}
 	}

@@ -74,6 +74,18 @@ func mountCatalog(app *fiber.App, admin fiber.Router) {
 			return c.SendStatus(fiber.StatusNotFound)
 		}
 		if f.Path == "" {
+			// App (?ponte=1): repassa a release oficial sem gravar; se a ponte não abrir, vai para a origem.
+			if c.Query("ponte") == "1" && c.Method() == fiber.MethodGet {
+				if b, err := catalog.OpenBridge(context.Background(), f.RedirectURL, c.Get(fiber.HeaderRange)); err == nil {
+					c.Status(b.Status).Attachment(b.FileName)
+					c.Set(fiber.HeaderContentType, fiber.MIMEOctetStream)
+					c.Set(fiber.HeaderCacheControl, "no-store")
+					if b.ContentRange != "" {
+						c.Set(fiber.HeaderContentRange, b.ContentRange)
+					}
+					return c.SendStream(b.Body, int(b.Size))
+				}
+			}
 			return c.Redirect(f.RedirectURL, fiber.StatusFound)
 		}
 		c.Set("Cache-Control", "public, max-age=86400")

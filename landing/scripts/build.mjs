@@ -9,7 +9,7 @@
  * 2. Depois do build, confere se cada página tem o CSS no <head>. Se faltar, o build
  *    falha em vez de publicar um site que pisca sem estilo.
  */
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,6 +33,12 @@ const run = (args) => spawnSync(process.execPath, args, { cwd: root, stdio: "inh
 
 const built = run([vite, "build"]);
 if (built.status !== 0) process.exit(built.status ?? 1);
+
+// ads.txt (exigido pelo AdSense): sai do mesmo ID usado nas páginas; sem ID, não existe.
+const { client } = JSON.parse(readFileSync(path.join(root, "src", "lib", "ads.config.json"), "utf8"));
+if (/^ca-pub-\d{10,}$/.test(client)) {
+  writeFileSync(path.join(root, "build", "ads.txt"), `google.com, ${client.replace(/^ca-/, "")}, DIRECT, f08c47fec0942fa0\n`);
+}
 
 const verified = run([path.join(root, "scripts", "verify-build.mjs")]);
 process.exit(verified.status ?? 1);

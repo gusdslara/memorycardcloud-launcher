@@ -9,12 +9,16 @@
   import { downloadOptions } from "$lib/downloads";
   import DownloadPanel from "$lib/components/DownloadPanel.svelte";
   import SubscribeCallout from "$lib/components/SubscribeCallout.svelte";
+  import ProjectSource from "$shared/components/ProjectSource.svelte";
+  import { projectLinks } from "$shared/services/projectLinks.ts";
+  import AdSlot from "$lib/components/AdSlot.svelte";
   import { logoArt } from "$shared/art";
 
   let { data } = $props();
   const emu = $derived(emulatorById.get(data.id)!);
   let platform = $state<SupportedPlatform>("windows");
   onMount(() => (platform = detectPlatform()));
+  const here = $derived($live[emu.id]?.platforms?.[platform]);
 
   // Where this emulator is the #1 pick, and for which consoles
   const recommendedOn = $derived(
@@ -53,11 +57,7 @@
         <div class="txt">
           <p class="eyebrow">{consoleLabel(emu.system)}</p>
           <h1>{emu.name}</h1>
-          <p class="byline">
-            por {emu.author}
-            {#if emu.websiteUrl}<span aria-hidden="true">{" · "}</span><a href={emu.websiteUrl} target="_blank" rel="noopener">site oficial</a>{/if}
-            {#if emu.githubRepo}<span aria-hidden="true">{" · "}</span><a href={`https://github.com/${emu.githubRepo}`} target="_blank" rel="noopener">{emu.githubRepo}</a>{/if}
-          </p>
+          <p class="byline">por {emu.author}</p>
         </div>
       </div>
       {#if recText.length}
@@ -76,6 +76,9 @@
         title={emu.name}
         bind:platform
       />
+      <div class="origin">
+        <ProjectSource links={projectLinks(emu, platform)} version={here?.version} publishedAt={here?.publishedAt} releasePage={here?.releasePage} headingLevel={2} />
+      </div>
     </aside>
 
     <div class="detail-main">
@@ -108,12 +111,16 @@
         <h2 id="saves-title" class="section-title">Onde ficam os saves</h2>
         <p class="muted">{emu.saveSubpathDescription}. Com a assinatura, o app MemoryCard coloca essa pasta no backup automático na nuvem e restaura o save em outro aparelho.</p>
       </section>
+      <AdSlot slot="port" />
       <SubscribeCallout context="emulador" />
     </div>
   </div>
 </article>
 
 <style>
+  .origin {
+    margin-top: var(--s-4);
+  }
   .txt {
     min-width: 0;
   }

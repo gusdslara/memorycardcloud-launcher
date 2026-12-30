@@ -415,6 +415,9 @@ type aiCand struct {
 func (s *Service) aiCoverCandidates(ctx context.Context, it *Item, id *AIIdentity) []aiCand {
 	var out []aiCand
 	for _, c := range s.discoverImage(ctx, it, "cover") {
+		if c.Project || c.expand != nil {
+			continue // stand-ins are not claims of box art, and a sibling's cover is judged on the sibling
+		}
 		c := c
 		ac := aiCand{Source: c.Source, URL: c.URL, Detail: c.Detail}
 		if c.URL == "" && c.find != nil {
@@ -448,7 +451,7 @@ func (s *Service) aiCoverCandidates(ctx context.Context, it *Item, id *AIIdentit
 	for _, w := range wikis {
 		w := w
 		out = append(out, aiCand{Source: "wikipedia", Detail: "artigo (IA): " + w, find: func() ([]string, *lookupErr) {
-			u, e := s.wikipediaPageImageLookup(ctx, w, false) // the vision model checks it is the right game
+			u, e := s.wikipediaPageImageLookup(ctx, it, w, false) // the vision model checks it is the right game
 			if u == "" {
 				return nil, e
 			}
@@ -572,7 +575,8 @@ func (s *Service) aiReviewCover(ctx context.Context, cfg AIConfig, it *Item, id 
 	s.mu.Unlock()
 
 	rev := &AICoverReview{ItemID: it.ID, ReviewedAt: time.Now()}
-	has := cur.SHA256 != "" && s.blobs.has(cur.SHA256)
+	// A picture of the project is not judged: the review looks for box art as if there were no cover.
+	has := cur.SHA256 != "" && s.blobs.has(cur.SHA256) && !cur.projectCover()
 	if has && cur.AI != nil && cur.AI.Manual {
 		rev.Status, rev.SourceURL, rev.SHA256, rev.Verdict = CoverManual, cur.SourceURL, cur.SHA256, cur.AI
 		return rev, nil
@@ -668,6 +672,9 @@ func (s *Service) aiReviewCover(ctx context.Context, cfg AIConfig, it *Item, id 
 		rev.Tried = rev.Tried[len(rev.Tried)-16:]
 	}
 
+	if found != nil {
+		s.measureCover(it, found)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st = s.state.Images[key]
@@ -699,11 +706,12 @@ func (s *Service) aiReviewCover(ctx context.Context, cfg AIConfig, it *Item, id 
 			rev.Status = CoverReplaced
 		}
 	case rejectedURL != "" && sureWrong:
-		// Wrong and nothing better: a generated cover is better than another game's art.
+		// Wrong and nothing better: the project's own image is better than another game's art.
 		ban(rejectedURL)
 		st.SHA256, st.SourceURL, st.Source, st.ContentType, st.ETag, st.AI = "", "", "", "", "", nil
 		st.LastError = "capa rejeitada pela revisão de IA"
-		st.NextCheckAt = time.Now().Add(s.cfg.ImageInterval)
+		st.ProjectOnly = true
+		st.NextCheckAt = time.Time{} // the next run brings the project's own image
 		rev.Previous, rev.Status = rejectedURL, CoverRejected
 	case rejectedURL != "":
 		rev.Status = CoverDoubtful // the model is not sure: keep it for the admin
@@ -892,7 +900,7 @@ func (s *Service) aiNeedsLocked(it *Item, scope string) bool {
 		}
 		switch cov.Status {
 		case CoverApproved, CoverReplaced, CoverFound, CoverManual:
-			return img == nil || img.SHA256 != cov.SHA256
+			return img == nil || img.projectCover() || img.SHA256 != cov.SHA256
 		}
 		return true
 	default: // unreviewed
@@ -900,7 +908,7 @@ func (s *Service) aiNeedsLocked(it *Item, scope string) bool {
 			return true
 		}
 		cur := ""
-		if img != nil {
+		if img != nil && !img.projectCover() {
 			cur = img.SHA256
 		}
 		return cur != cov.SHA256 && !(cur == "" && cov.Status == CoverRejected)

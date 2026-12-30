@@ -6,12 +6,15 @@
  */
 const rejectedArt = new Set<string>();
 const verifiedCovers = new Set<string>();
+/** Capas do servidor que devem aparecer inteiras (paisagem, ícone, imagem do repositório). */
+const containCovers = new Set<string>();
 
 /** Registra o resultado da revisão do servidor para um item. */
-export function noteArtReview(images: { cover?: string; coverVerified?: boolean; rejected?: string[] } | undefined) {
+export function noteArtReview(images: { cover?: string; coverFit?: "cover" | "contain"; coverVerified?: boolean; rejected?: string[] } | undefined) {
   if (!images) return;
   for (const u of images.rejected ?? []) rejectedArt.add(u);
   if (images.cover && images.coverVerified) verifiedCovers.add(images.cover);
+  if (images.cover) images.coverFit === "contain" ? containCovers.add(images.cover) : containCovers.delete(images.cover);
 }
 
 /** A URL foi rejeitada pela revisão (não é deste jogo, ou não é capa/gameplay). */
@@ -22,4 +25,9 @@ export function isRejectedArt(url: string | undefined): boolean {
 /** A capa servida pelo servidor foi conferida (pela IA ou pelo superadmin). */
 export function isVerifiedCover(url: string | undefined): boolean {
   return !!url && verifiedCovers.has(url);
+}
+
+/** Como mostrar a capa do servidor: arte de caixa preenche o card; o resto aparece inteiro. */
+export function serverCoverFit(url: string): "cover" | "contain" {
+  return containCovers.has(url) ? "contain" : "cover";
 }

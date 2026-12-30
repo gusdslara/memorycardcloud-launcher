@@ -3,7 +3,7 @@
 </svelte:head>
 
 <article class="wrap legal">
-  <p class="eyebrow">Atualizado em 26 de outubro de 2026</p>
+  <p class="eyebrow">Atualizado em 30 de dezembro de 2026</p>
   <h1>Política de privacidade</h1>
   <p>Esta política explica quais dados o MemoryCard.cloud trata e por quê, conforme a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
 
@@ -20,7 +20,7 @@
   <p>Para manter sua conta, guardar e restaurar seus saves, cobrar a assinatura, prevenir fraude e cumprir obrigações legais. Não vendemos dados pessoais nem usamos seus saves para publicidade.</p>
 
   <h2>Compartilhamento</h2>
-  <p>Só com o parceiro de pagamentos (para a cobrança) e com provedores de infraestrutura que hospedam o serviço, sempre no limite do necessário.</p>
+  <p>Com o parceiro de pagamentos (para a cobrança), com provedores de infraestrutura que hospedam o serviço e, nas páginas com anúncio, com o Google. Sempre no limite do necessário.</p>
 
   <h2>Por quanto tempo</h2>
   <p>Enquanto a conta existir. Se você pedir a exclusão da conta, apagamos os saves e os dados pessoais, exceto o que a lei obriga a manter (como registros fiscais).</p>
@@ -29,7 +29,10 @@
   <p>Você pode pedir acesso, correção, portabilidade ou exclusão dos seus dados, e revogar consentimentos, pelo e-mail <a href="mailto:privacidade@memorycard.cloud">privacidade@memorycard.cloud</a>.</p>
 
   <h2>Cookies</h2>
-  <p>Usamos um único cookie essencial (HttpOnly) para manter você conectado. Não usamos cookies de rastreamento.</p>
+  <p>Usamos cookies essenciais: um (HttpOnly) para manter você conectado e outro para lembrar qual jogo você quis instalar pelo app.</p>
+
+  <h2>Anúncios</h2>
+  <p>O site pode mostrar anúncios do Google AdSense, que ajudam a manter o serviço grátis. Pedimos ao Google anúncios não personalizados: eles não usam o seu histórico para escolher o que mostrar, mas o Google ainda pode usar cookies e o seu IP para limitar repetição, medir resultados e evitar fraude. Quem tem um plano ou comprou “Sem anúncios para sempre” não carrega nada do Google. Veja <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">como o Google usa esses dados</a>.</p>
 </article>
 
 <style>

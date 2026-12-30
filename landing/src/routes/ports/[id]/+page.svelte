@@ -15,6 +15,9 @@
   import SubscribeCallout from "$lib/components/SubscribeCallout.svelte";
   import LegalNote from "$lib/components/LegalNote.svelte";
   import { coverArt, isRejectedArt } from "$shared/art";
+  import ProjectSource from "$shared/components/ProjectSource.svelte";
+  import { projectLinks } from "$shared/services/projectLinks.ts";
+  import AdSlot from "$lib/components/AdSlot.svelte";
   import GameDetails from "$shared/components/GameDetails.svelte";
   import { analyzeGameNeeds } from "$shared/services/gameNeeds.ts";
   import { estimateInstallSize, formatApproxBytes } from "$shared/data/installSize.ts";
@@ -59,6 +62,7 @@
   // Espaço estimado depois de instalado no sistema escolhido: port (release ao vivo) + arquivos do jogo
   const sizePlatform = $derived(port.supportedOs.includes(platform) ? platform : port.supportedOs[0]);
   const livePlat = $derived(sizePlatform ? $live[port.id]?.platforms?.[sizePlatform] : undefined);
+  const here = $derived($live[port.id]?.platforms?.[platform]);
   const size = $derived(sizePlatform ? estimateInstallSize(port, sizePlatform, livePlat?.size, livePlat?.assetName) : null);
 </script>
 
@@ -83,12 +87,7 @@
         <div class="txt">
           <p class="eyebrow">{gameTitle}</p>
           <h1>{port.name}</h1>
-          <p class="byline">
-            por {port.author}
-            {#if port.githubRepo}
-              <span aria-hidden="true">{" · "}</span><a href={`https://github.com/${port.githubRepo}`} target="_blank" rel="noopener">{port.githubRepo}</a>
-            {/if}
-          </p>
+          <p class="byline">por {port.author}</p>
         </div>
       </div>
       <ul class="cluster badges" aria-label="Características">
@@ -119,6 +118,16 @@
         projects={port.platformProjects}
         bind:platform
       />
+      <div class="origin">
+        <ProjectSource
+          links={projectLinks(port, platform)}
+          stars={port.platformProjects?.[platform] ? undefined : port.stats?.stars}
+          version={here?.version}
+          publishedAt={here?.publishedAt}
+          releasePage={here?.releasePage}
+          headingLevel={2}
+        />
+      </div>
     </aside>
 
     <div class="detail-main">
@@ -180,7 +189,7 @@
       <section class="card card-lg stack-sm" aria-labelledby="app-title">
         <h2 id="app-title" class="section-title">Instalação completa pelo app</h2>
         <ol class="flow">
-          <li>Baixa {port.name} do nosso servidor (cópia verificada da release oficial) e aplica a config do seu aparelho.</li>
+          <li>Baixa a release oficial de {port.name} pelo nosso servidor e aplica a config do seu aparelho.</li>
           <li>Encontra o seu arquivo do jogo ({req.fileDescription}) na pasta que você indicar e coloca no lugar certo.</li>
           <li>Adiciona o jogo ao launcher, com controle configurado e o save no backup automático.</li>
         </ol>
@@ -188,6 +197,7 @@
 
       {#if port.release}<PortVersions portId={port.id} bind:platform />{/if}
 
+      <AdSlot slot="port" />
       <PortReviews {port} {options} />
       <PortComments portId={port.id} portName={port.name} />
       <SubscribeCallout context="port" game={port.projectName} />
@@ -197,6 +207,9 @@
 </article>
 
 <style>
+  .origin {
+    margin-top: var(--s-4);
+  }
   .needs {
     display: grid;
     gap: 0.6rem 1.5rem;

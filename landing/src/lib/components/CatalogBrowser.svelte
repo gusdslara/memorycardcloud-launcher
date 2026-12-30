@@ -8,6 +8,7 @@
   import { onMount } from "svelte";
   import ItemArt from "$shared/components/ItemArt.svelte";
   import PlatformIcon from "$shared/components/PlatformIcon.svelte";
+  import AdSlot from "$lib/components/AdSlot.svelte";
   import PortTile from "$lib/components/PortTile.svelte";
   import { coverArt, logoArt } from "$shared/art";
   import { getInstallPlan } from "$shared/services/installPlanner.ts";
@@ -76,6 +77,7 @@
   });
   // 1000+ games: render in pages (a multiple of 3/4/6/8/9/12 columns) and grow as the visitor scrolls
   const PAGE_SIZE = 72;
+  const AD_AFTER = 36;
   let shown = $state(PAGE_SIZE);
   $effect(() => {
     void q;
@@ -184,10 +186,12 @@
       </div>
     {:else}
       <ul class="tile-grid">
-        {#each visibleGroups as g (g.key)}
+        {#each visibleGroups as g, i (g.key)}
           {@const first = g.ports[0]}
           {@const opts = portOptions(first.id)}
           {@const optCount = Math.max(opts.length, g.ports.length)}
+          <!-- Um anúncio só na lista inteira, depois de algumas fileiras; as capas seguintes preenchem a linha -->
+          {#if i === AD_AFTER}<li class="ad-row"><AdSlot slot="catalog" /></li>{/if}
           <li>
             <PortTile
               href={`/ports/${first.id}/`}
@@ -254,6 +258,9 @@
 {/if}
 
 <style>
+  .ad-row {
+    grid-column: 1 / -1;
+  }
   .toolbar {
     position: sticky;
     top: var(--header-h);

@@ -266,8 +266,10 @@ func (s *Service) OverrideCover(ctx context.Context, id, action, u string) error
 			}
 		}
 		v := manualVerdict(true, "Definida pelo superadmin.")
-		s.state.Images[key] = &ImageState{ItemID: id, Kind: "cover", Source: "manual", SourceURL: u, SHA256: sha, ContentType: ctype,
+		next := &ImageState{ItemID: id, Kind: "cover", Source: "manual", SourceURL: u, SHA256: sha, ContentType: ctype,
 			FetchedAt: now, CheckedAt: now, NextCheckAt: now.Add(s.cfg.ImageInterval), AI: v, Rejected: without(rejected, u)}
+		s.measureCover(it, next)
+		s.state.Images[key] = next
 		s.aiLocked().Covers[id] = &AICoverReview{ItemID: id, Status: CoverManual, SourceURL: u, SHA256: sha, Verdict: v, ReviewedAt: now}
 		s.mu.Unlock()
 	default:

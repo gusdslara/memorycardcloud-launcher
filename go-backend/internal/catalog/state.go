@@ -84,6 +84,14 @@ type ImageState struct {
 	AI *AIVerdict `json:"ai,omitempty"`
 	// Rejected lists source URLs that are not this item's image (AI review or the admin): never used again.
 	Rejected []string `json:"rejected,omitempty"`
+	// Covers (covers.go): size in pixels (0 = unknown), how to show it (cover | contain) and the version of
+	// the rules it was checked with.
+	Width  int    `json:"width,omitempty"`
+	Height int    `json:"height,omitempty"`
+	Fit    string `json:"fit,omitempty"`
+	Rules  int    `json:"rules,omitempty"`
+	// ProjectOnly = the AI review refused every box art found: only the project's own images may be used.
+	ProjectOnly bool `json:"projectOnly,omitempty"`
 }
 
 func (st *ImageState) isRejected(u string) bool {

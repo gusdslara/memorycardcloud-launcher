@@ -80,6 +80,7 @@ function normalize(live: LiveInfo): LiveInfo {
       gameplay: absoluteApiUrl(live.images?.gameplay),
       logo: absoluteApiUrl(live.images?.logo),
       cover: absoluteApiUrl(live.images?.cover),
+      coverFit: live.images?.coverFit,
       coverVerified: live.images?.coverVerified,
       reviewed: live.images?.reviewed,
       shots: live.images?.shots?.map((u) => absoluteApiUrl(u)!),

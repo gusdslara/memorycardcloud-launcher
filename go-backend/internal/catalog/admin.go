@@ -152,7 +152,7 @@ func isFallbackImage(it *Item, kind string, st *ImageState) bool {
 		return false // confirmed by the AI review or the admin
 	}
 	switch st.Source {
-	case "github", "website":
+	case SourceGitHub, SourceWebsite, SourceRepo, SourceGameplay:
 		return true
 	}
 	u := strings.ToLower(st.SourceURL)

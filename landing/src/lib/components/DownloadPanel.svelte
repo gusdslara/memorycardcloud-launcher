@@ -3,14 +3,14 @@
    * Download box of a port / emulator / native game.
    * 1. "Instalar com 1 clique": opens the app (memorycard://install/…); without the app the
    *    visitor lands on /baixar/, which remembers what to install.
-   * 2. Direct download from OUR server, with the official site as the alternative.
+   * 2. Download direto da release oficial (GitHub ou site do autor), sem passar pelo nosso servidor.
+   *    Só jogo nativo, que não existe em outro lugar, sai do nosso servidor.
    * Starts on the visitor's own system.
    */
   import type { PlatformProject, SupportedPlatform } from "$shared/types/ports";
   import PlatformIcon from "$shared/components/PlatformIcon.svelte";
   import Zap from "lucide-svelte/icons/zap";
   import Download from "lucide-svelte/icons/download";
-  import Sparkles from "lucide-svelte/icons/sparkles";
   import type { DownloadOptions } from "../downloads";
   import { PLATFORMS, PLATFORM_NAME, APP_DOWNLOADS } from "../site";
   import { openInApp, recordInstallIntent } from "../install";
@@ -40,6 +40,10 @@
   const cleanId = $derived(installId.replace(/^(port|emulator|native)\//, ""));
   const itemKind = $derived(installId.startsWith("emulator/") ? "emulator" : installId.startsWith("native/") ? "native" : "port");
 
+  const fromOrigin = $derived(!current?.ours);
+  const originHost = $derived(current?.official?.host ?? "site oficial");
+  /** Arquivo direto baixa na hora; loja e página de downloads abrem em outra aba. */
+  const isFile = $derived(!!(current?.ours || current?.official?.direct));
   const directDownloadUrl = $derived.by(() => {
     if (!current) return "";
     if (current.ours?.url) return current.ours.url;
@@ -108,15 +112,15 @@
           <a
             class="btn btn-primary btn-hero btn-block"
             href={directDownloadUrl}
-            download=""
-            rel="nofollow"
-            title={`Baixar o arquivo da release mais recente de ${title} para ${PLATFORM_NAME[current.platform]}`}
+            download={isFile ? "" : undefined}
+            target={isFile ? undefined : "_blank"}
+            rel={isFile ? "nofollow" : "noopener nofollow"}
           >
             <Download size={20} aria-hidden="true" />
             <span class="btn-text">
-              <strong class="btn-main-label">Baixar port nativo</strong>
+              <strong class="btn-main-label">{isFile ? `Baixar para ${PLATFORM_NAME[current.platform]}` : (current.official?.label ?? "Ver downloads")}</strong>
               <small class="btn-sub-label">
-                {otherProject ? `${otherProject.name}, de ${otherProject.author}: release mais recente` : "Release oficial mais recente"} para {PLATFORM_NAME[current.platform]}
+                {otherProject ? `${otherProject.name}, de ${otherProject.author}` : fromOrigin ? (isFile ? `Versão mais recente, direto do ${originHost}` : `Abre a página oficial do projeto`) : "Arquivo do nosso servidor"}
               </small>
             </span>
           </a>
@@ -127,17 +131,7 @@
               {title} não tem build para este sistema ou não é o melhor nele.
             </p>
           {/if}
-          {#if current.details}
-            <p class="source-info">
-              <span class="dot" aria-hidden="true"></span>
-              <span>{current.details} • Download direto sem precisar ir para o GitHub</span>
-            </p>
-          {:else}
-            <p class="source-info">
-              <span class="dot" aria-hidden="true"></span>
-              <span>Download direto do executável/binário para {PLATFORM_NAME[current.platform]}</span>
-            </p>
-          {/if}
+          {#if current.details}<p class="source-info">{current.details}</p>{/if}
         </div>
 
         <!-- 2. BOTÃO SEGUNDO MAIOR DESTAQUE: Baixar com nosso app -->
@@ -146,20 +140,14 @@
             <button
               type="button"
               class="btn btn-app-highlight btn-block"
-              title="Nosso app instala, configura e deixa tudo pronto com 1 clique/toque"
-              aria-label="Baixar com nosso app: Nosso app instala, configura e deixa tudo pronto com 1 clique/toque"
               onclick={handleDownloadWithApp}
             >
               <Zap size={18} strokeWidth={2.4} class="zap-icon" aria-hidden="true" />
               <span class="btn-text">
-                <strong class="btn-main-label">Baixar com nosso app</strong>
-                <small class="btn-sub-label">Configuração em 1 clique/toque com backup na nuvem</small>
+                <strong class="btn-main-label">Instalar pelo app MemoryCard</strong>
+                <small class="btn-sub-label">Instala, configura e guarda o save sozinho</small>
               </span>
             </button>
-            <p class="app-tooltip-hint">
-              <Sparkles size={13} aria-hidden="true" />
-              <span>Nosso app instala, configura e deixa tudo pronto com 1 clique/toque</span>
-            </p>
           </div>
         {/if}
 
@@ -224,18 +212,9 @@
     gap: 12px;
     padding: 14px 18px;
     border-radius: var(--r-md);
-    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 50%, #7c3aed 100%);
-    box-shadow: 0 4px 18px rgba(99, 102, 241, 0.4);
-    color: #ffffff !important;
+    height: auto;
+    white-space: normal;
     text-decoration: none;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    cursor: pointer;
-  }
-  .btn-hero:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.55);
-    background: linear-gradient(135deg, #4338ca 0%, #4f46e5 50%, #6d28d9 100%);
   }
   .btn-app-highlight {
     display: flex;
@@ -244,19 +223,15 @@
     gap: 12px;
     padding: 13px 18px;
     border-radius: var(--r-md);
-    background: rgba(30, 27, 75, 0.7);
-    border: 1.5px solid rgba(129, 140, 248, 0.45);
-    color: #e0e7ff;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-    transition: all 0.2s ease;
+    height: auto;
+    white-space: normal;
+    background: var(--action-bg);
+    border: 1px solid var(--action-border);
+    color: var(--ink);
     cursor: pointer;
   }
   .btn-app-highlight:hover {
-    background: rgba(49, 46, 129, 0.85);
-    border-color: rgba(165, 180, 252, 0.75);
-    color: #ffffff;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 16px rgba(99, 102, 241, 0.3);
+    border-color: var(--action-hover);
   }
   .btn-text {
     display: flex;
@@ -270,28 +245,14 @@
     letter-spacing: -0.01em;
   }
   .btn-sub-label {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
-    opacity: 0.88;
   }
   .source-info {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11.5px;
-    color: var(--success-ink);
+    font-size: var(--fs-xs);
+    color: var(--muted);
     padding: 0 4px;
-  }
-  .app-tooltip-hint {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11.5px;
-    color: #c7d2fe;
-    background: rgba(99, 102, 241, 0.12);
-    border: 1px solid rgba(99, 102, 241, 0.25);
-    border-radius: var(--r-sm);
-    padding: 5px 8px;
+    overflow-wrap: anywhere;
   }
   .secondary-meta {
     gap: var(--s-2) var(--s-4);
@@ -306,13 +267,6 @@
   }
   .secondary-meta a:hover {
     color: var(--ink);
-  }
-  .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--success);
-    flex-shrink: 0;
   }
   .sha {
     display: flex;

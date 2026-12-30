@@ -19,6 +19,7 @@ const (
 	ResultRateLimited = "rate_limited" // 429, or 403 with an exhausted rate limit
 	ResultNetwork     = "network"      // timeout, DNS, connection reset...
 	ResultNotImage    = "not_image"    // 200 but the content is not an image
+	ResultUnusable    = "unusable"     // an image, but tiny, blank or broken
 	ResultTooLarge    = "too_large"    // over MaxImageBytes
 	ResultNoMatch     = "no_match"     // lookup found nothing (no article, no search hit)
 	ResultRejected    = "rejected"     // lookup found something, but it is not this game (franchise, disambiguation...)
@@ -119,10 +120,10 @@ func (s *Service) getJSON(ctx context.Context, u string, hdr http.Header, limit 
 			req.Header.Add(k, v)
 		}
 	}
-	resp, err := s.client.Do(req)
+	resp, err := s.imgHTTP.Do(req)
 	if err != nil {
-		r, _, d := classify(err)
-		return miss(r, "%s", d)
+		r, st, d := classify(err)
+		return &lookupErr{Result: r, Status: st, Detail: d}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -150,6 +151,16 @@ func (l *attemptLog) add(a ImageAttempt) {
 	}
 	a.Detail = shorten(strings.TrimSpace(a.Detail), 300)
 	*l = append(*l, a)
+}
+
+// anyTransient = a source was down or refused us, so it may still have the image.
+func (l attemptLog) anyTransient() bool {
+	for _, a := range l {
+		if transient(a.Result, a.Status) {
+			return true
+		}
+	}
+	return false
 }
 
 func (l attemptLog) bounded() []ImageAttempt {

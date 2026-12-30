@@ -14,6 +14,9 @@ import (
 
 // Image kinds the catalog wants for each item.
 func imageKinds(it *Item) []string {
+	if it.isCommunity() {
+		return []string{"cover"}
+	}
 	if it.Kind == "port" {
 		return []string{"cover", "logo"}
 	}
@@ -21,12 +24,18 @@ func imageKinds(it *Item) []string {
 }
 
 type imageCandidate struct {
-	Source string // override | curated | steamgriddb | steam | website | wikipedia | github
+	Source string // override | curated | steamgriddb | steam | website | wikipedia | github | sibling | repo | gameplay
 	URL    string
 	Header http.Header
 	// find resolves the URL lazily (it costs requests): only called when every earlier candidate failed.
 	// It explains an empty result for the attempt log.
 	find func() (string, *lookupErr)
+	// expand is find for sources with several candidates.
+	expand func() ([]imageCandidate, *lookupErr)
+	// Project = a picture of the project, not box art: the last resort (covers.go).
+	Project bool
+	// Public = the address comes from outside the catalog: only public HTTPS servers are contacted.
+	Public bool
 	// Detail describes a lazy candidate in the admin view (e.g. the Wikipedia title it looks up).
 	Detail string
 }
@@ -110,8 +119,8 @@ func (s *Service) discoverImage(ctx context.Context, it *Item, kind string) []im
 			title := title
 			strict := title != it.WikiTitle // an explicit WikiTitle is trusted as is
 			// Lead image of any license first (game covers are non-free, so the REST summary often omits them).
-			lazy("wikipedia", "artigo: "+title, func() (string, *lookupErr) { return s.wikipediaPageImageLookup(ctx, title, strict) })
-			lazy("wikipedia", "resumo do artigo: "+title, func() (string, *lookupErr) { return s.wikipediaImageLookup(ctx, title, strict) })
+			lazy("wikipedia", "artigo: "+title, func() (string, *lookupErr) { return s.wikipediaPageImageLookup(ctx, it, title, strict) })
+			lazy("wikipedia", "resumo do artigo: "+title, func() (string, *lookupErr) { return s.wikipediaImageLookup(ctx, it, title, strict) })
 		}
 		if it.Art != nil {
 			// icons / landscape images as a last resort before the generated cover
@@ -121,13 +130,21 @@ func (s *Service) discoverImage(ctx context.Context, it *Item, kind string) []im
 				}
 			}
 		}
+		if it.Kind == "port" {
+			out = append(out, s.fallbackCovers(ctx, it)...)
+		}
+		if it.isCommunity() { // every address was written by whoever submitted the port
+			for i := range out {
+				out[i].Public = out[i].Public || out[i].URL != "" && (out[i].Source == "override" || out[i].Source == "curated")
+			}
+		}
 	case it.Kind == "emulator":
 		// Emulator logos: the project's own site icon is the most faithful, then Wikipedia, then the GitHub org avatar.
 		if it.WebsiteURL != "" {
 			lazy("website", "ícone do site "+it.WebsiteURL, func() (string, *lookupErr) { return s.websiteIconLookup(ctx, it.WebsiteURL) })
 		}
 		if it.WikiTitle != "" {
-			lazy("wikipedia", "artigo: "+it.WikiTitle, func() (string, *lookupErr) { return s.wikipediaImageLookup(ctx, it.WikiTitle, false) })
+			lazy("wikipedia", "artigo: "+it.WikiTitle, func() (string, *lookupErr) { return s.wikipediaImageLookup(ctx, it, it.WikiTitle, false) })
 		}
 		if owner := it.GitHubOwner(); owner != "" {
 			add("github", fmt.Sprintf("%s/%s.png?size=256", s.cfg.GitHubWeb, owner))
@@ -143,7 +160,7 @@ func (s *Service) discoverImage(ctx context.Context, it *Item, kind string) []im
 	return out
 }
 
-var notAGameRE = regexp.MustCompile(`(?i)franchise|series|character|mascot|company|film|novel|game engine|disambiguation`)
+var notAGameRE = regexp.MustCompile(`(?i)franchise|series|character|mascot|company|film|novel|game engine|mechanic|disambiguation`)
 
 // aboutAGame tells whether a Wikipedia short description is about a single game
 // ("1996 video game"), not a franchise, character or anything else with the same name.
@@ -157,17 +174,18 @@ func aboutAGame(desc string) bool {
 
 // wikipediaImage reads the REST summary (free images only). strict = only articles about a game.
 func (s *Service) wikipediaImage(ctx context.Context, title string, strict bool) string {
-	u, _ := s.wikipediaImageLookup(ctx, title, strict)
+	u, _ := s.wikipediaImageLookup(ctx, &Item{}, title, strict)
 	return u
 }
 
-func (s *Service) wikipediaImageLookup(ctx context.Context, title string, strict bool) (string, *lookupErr) {
+func (s *Service) wikipediaImageLookup(ctx context.Context, it *Item, title string, strict bool) (string, *lookupErr) {
 	if title == "" {
 		return "", miss(ResultNoMatch, "sem título para buscar")
 	}
 	u := s.cfg.WikipediaAPI + "/page/summary/" + url.PathEscape(strings.ReplaceAll(title, " ", "_")) + "?redirect=true"
 	var body struct {
 		Type          string                  `json:"type"`
+		Title         string                  `json:"title"`
 		Description   string                  `json:"description"`
 		Thumbnail     struct{ Source string } `json:"thumbnail"`
 		OriginalImage struct {
@@ -187,6 +205,12 @@ func (s *Service) wikipediaImageLookup(ctx context.Context, title string, strict
 	if strict && !aboutAGame(body.Description) {
 		return "", miss(ResultRejected, "\"%s\" não é sobre um jogo (%s)", title, body.Description)
 	}
+	if strict && !it.articleFits(title, body.Title, body.Description) {
+		return "", miss(ResultRejected, "o artigo \"%s\" não é, com certeza, o jogo \"%s\"", body.Title, title)
+	}
+	if y := firstYear(body.Description); strict && !it.yearFits(y) {
+		return "", miss(ResultRejected, "\"%s\" é um jogo de %d, outro com o mesmo nome", title, y)
+	}
 	// Original is best unless it is huge; the thumbnail is small (~320px).
 	if body.OriginalImage.Source != "" && body.OriginalImage.Width > 0 && body.OriginalImage.Width <= 1600 {
 		return stripQuery(body.OriginalImage.Source), nil
@@ -200,11 +224,11 @@ func (s *Service) wikipediaImageLookup(ctx context.Context, title string, strict
 // wikipediaPageImage uses the action API with pilicense=any, which returns non-free lead images
 // (box art) that the REST summary leaves out. Disambiguation pages never count.
 func (s *Service) wikipediaPageImage(ctx context.Context, title string, strict bool) string {
-	u, _ := s.wikipediaPageImageLookup(ctx, title, strict)
+	u, _ := s.wikipediaPageImageLookup(ctx, &Item{}, title, strict)
 	return u
 }
 
-func (s *Service) wikipediaPageImageLookup(ctx context.Context, title string, strict bool) (string, *lookupErr) {
+func (s *Service) wikipediaPageImageLookup(ctx context.Context, it *Item, title string, strict bool) (string, *lookupErr) {
 	if s.cfg.WikipediaActionAPI == "" {
 		return "", miss(ResultNoMatch, "API de busca da Wikipedia não configurada")
 	}
@@ -220,6 +244,7 @@ func (s *Service) wikipediaPageImageLookup(ctx context.Context, title string, st
 	var body struct {
 		Query struct {
 			Pages []struct {
+				Title       string            `json:"title"`
 				Missing     bool              `json:"missing"`
 				Description string            `json:"description"`
 				PageProps   map[string]string `json:"pageprops"`
@@ -246,6 +271,12 @@ func (s *Service) wikipediaPageImageLookup(ctx context.Context, title string, st
 	}
 	if strict && !aboutAGame(p.Description) {
 		return "", miss(ResultRejected, "\"%s\" não é sobre um jogo (%s)", title, p.Description)
+	}
+	if strict && !it.articleFits(title, p.Title, p.Description) {
+		return "", miss(ResultRejected, "o artigo \"%s\" não é, com certeza, o jogo \"%s\"", p.Title, title)
+	}
+	if y := firstYear(p.Description); strict && !it.yearFits(y) {
+		return "", miss(ResultRejected, "\"%s\" é um jogo de %d, outro com o mesmo nome", title, y)
 	}
 	src := p.Original.Source
 	if p.Thumbnail.Source != "" && (src == "" || p.Original.Width > 1600) {
@@ -378,7 +409,10 @@ func (s *Service) steamGridDBLookup(ctx context.Context, title, kind string) (st
 	}
 	hdr := http.Header{"Authorization": {"Bearer " + s.cfg.SteamGridDBKey}}
 	var search struct {
-		Data []struct{ ID int } `json:"data"`
+		Data []struct {
+			ID   int
+			Name string
+		} `json:"data"`
 	}
 	if e := s.getJSON(ctx, s.cfg.SteamGridDBAPI+"/search/autocomplete/"+url.PathEscape(title), hdr, 2<<20, &search); e != nil {
 		return "", e
@@ -386,10 +420,21 @@ func (s *Service) steamGridDBLookup(ctx context.Context, title, kind string) (st
 	if len(search.Data) == 0 {
 		return "", miss(ResultNoMatch, "nenhum jogo \"%s\" no SteamGridDB", title)
 	}
-	endpoint := fmt.Sprintf("%s/grids/game/%d?dimensions=600x900", s.cfg.SteamGridDBAPI, search.Data[0].ID)
+	// The search is fuzzy: its first hit for an unknown title is simply another game.
+	gameID := 0
+	for _, g := range search.Data {
+		if titleKey(cleanArtTitle(g.Name)) == titleKey(title) {
+			gameID = g.ID
+			break
+		}
+	}
+	if gameID == 0 {
+		return "", miss(ResultRejected, "o SteamGridDB só tem jogos parecidos com \"%s\" (%s)", title, search.Data[0].Name)
+	}
+	endpoint := fmt.Sprintf("%s/grids/game/%d?dimensions=600x900", s.cfg.SteamGridDBAPI, gameID)
 	what := "grid 600x900"
 	if kind == "logo" {
-		endpoint = fmt.Sprintf("%s/logos/game/%d", s.cfg.SteamGridDBAPI, search.Data[0].ID)
+		endpoint = fmt.Sprintf("%s/logos/game/%d", s.cfg.SteamGridDBAPI, gameID)
 		what = "logo"
 	}
 	var art struct {
@@ -433,15 +478,44 @@ func (s *Service) checkImage(ctx context.Context, it *Item, kind string, now tim
 		preferred = pref[0].URL
 	}
 	// An image approved by the AI review stays; a rejected URL never comes back.
+	isCover := kind == "cover" && it.Kind == "port"
 	prefChanged := preferred != "" && st.SourceURL != preferred && st.Preferred != preferred && !st.approved() && !st.isRejected(preferred)
 	due := force || st.NextCheckAt.IsZero() || now.After(st.NextCheckAt) || (st.SHA256 != "" && !s.blobs.has(st.SHA256)) || prefChanged
+	outdated := isCover && st.Rules < coverRules
 	cached := *st
 	rejected := append([]string(nil), st.Rejected...)
 	s.mu.Unlock()
+	stored := cached.SHA256 != "" && s.blobs.has(cached.SHA256)
+	junk := ""
+	if isCover && stored && (outdated || due) {
+		cached.Width, cached.Height, junk = measureImage(s.blobs.path(cached.SHA256), cached.ContentType)
+		if cached.approved() {
+			junk = ""
+		}
+		cached.Fit = coverFit(it, &cached)
+	}
+	// New rules: whoever has no usable cover is looked at now, whatever its backoff says.
+	due = due || outdated && (!stored || junk != "")
 	if !due {
+		if outdated {
+			s.mu.Lock()
+			if st := s.state.Images[imageKey(it.ID, kind)]; st != nil && st.SHA256 == cached.SHA256 {
+				st.Width, st.Height, st.Fit, st.Rules = cached.Width, cached.Height, cached.Fit, coverRules
+			}
+			s.mu.Unlock()
+		}
 		return imageCheck{}
 	}
+	// Real box art is never traded for a picture of the project; a picture of the project is only kept until
+	// one of the real sources answers.
+	hasArt := stored && junk == "" && !cached.projectCover()
 
+	client := func(c imageCandidate) *http.Client {
+		if c.Public {
+			return s.publicImageClient()
+		}
+		return s.imgHTTP
+	}
 	var log attemptLog
 	try := func(c imageCandidate, etag string) (ImageState, bool) {
 		start := time.Now()
@@ -449,8 +523,11 @@ func (s *Service) checkImage(ctx context.Context, it *Item, kind string, now tim
 		if etag != "" && s.blobs.has(cached.SHA256) {
 			h.Set("If-None-Match", etag)
 		}
-		sha, _, ctype, newTag, notMod, err := s.downloadBlob(ctx, c.URL, s.cfg.MaxImageBytes, h)
-		a := ImageAttempt{At: start, Source: c.Source, URL: c.URL, Ms: time.Since(start).Milliseconds()}
+		sha, _, ctype, newTag, notMod, err := s.downloadWith(ctx, client(c), c.URL, s.cfg.MaxImageBytes, h)
+		if err == nil && !notMod {
+			ctype = s.sniffImage(sha, ctype)
+		}
+		a := ImageAttempt{At: start, Source: c.Source, URL: stableURL(c.URL), Ms: time.Since(start).Milliseconds()}
 		switch {
 		case notMod:
 			a.Result, a.Status = ResultNotModified, http.StatusNotModified
@@ -470,10 +547,24 @@ func (s *Service) checkImage(ctx context.Context, it *Item, kind string, now tim
 			log.add(a)
 			return ImageState{}, false
 		}
+		out := ImageState{ItemID: it.ID, Kind: kind, Source: c.Source, SourceURL: stableURL(c.URL), SHA256: sha, ContentType: ctype,
+			ETag: newTag, FetchedAt: now, NextCheckAt: now.Add(s.cfg.ImageInterval)}
+		if isCover {
+			var bad string
+			out.Width, out.Height, bad = measureImage(s.blobs.path(sha), ctype)
+			if c.Source == SourceGitHub && min(out.Width, out.Height) >= minCoverSide {
+				bad = "" // a small avatar is still better than nothing
+			}
+			if bad != "" {
+				a.Result, a.Status, a.Detail = ResultUnusable, http.StatusOK, bad
+				log.add(a)
+				return ImageState{}, false
+			}
+			out.Fit = coverFit(it, &out)
+		}
 		a.Result, a.Status = ResultOK, http.StatusOK
 		log.add(a)
-		return ImageState{ItemID: it.ID, Kind: kind, Source: c.Source, SourceURL: c.URL, SHA256: sha, ContentType: ctype,
-			ETag: newTag, FetchedAt: now, NextCheckAt: now.Add(s.cfg.ImageInterval)}, true
+		return out, true
 	}
 
 	var result ImageState
@@ -481,16 +572,28 @@ func (s *Service) checkImage(ctx context.Context, it *Item, kind string, now tim
 	revalidated := false
 	tried := map[string]bool{}
 	// 1) revalidate what we already know (cheap, usually a 304)
-	if cached.SourceURL != "" && !prefChanged && !force {
+	if cached.SourceURL != "" && !prefChanged && !force && (!isCover || hasArt || !stored && !isProjectSource(cached.Source)) {
 		tried[cached.SourceURL] = true
-		result, ok = try(imageCandidate{Source: cached.Source, URL: cached.SourceURL}, cached.ETag)
+		result, ok = try(imageCandidate{Source: cached.Source, URL: cached.SourceURL, Public: it.isCommunity()}, cached.ETag)
 		revalidated = ok
 	}
 	// 2) otherwise discover sources
 	if !ok {
-		for _, c := range s.discoverImage(ctx, it, kind) {
-			if ctx.Err() != nil {
-				break
+		queue := s.discoverImage(ctx, it, kind)
+		for len(queue) > 0 && ctx.Err() == nil {
+			c := queue[0]
+			queue = queue[1:]
+			if c.Project && hasArt || !c.Project && cached.ProjectOnly && !force && !prefChanged {
+				continue
+			}
+			if c.expand != nil {
+				start := time.Now()
+				more, e := c.expand()
+				if len(more) == 0 && e != nil {
+					log.add(ImageAttempt{At: start, Source: c.Source, Result: e.Result, Status: e.Status, Detail: e.Detail, Ms: time.Since(start).Milliseconds()})
+				}
+				queue = append(append([]imageCandidate{}, more...), queue...)
+				continue
 			}
 			if c.URL == "" && c.find != nil {
 				start := time.Now()
@@ -508,12 +611,13 @@ func (s *Service) checkImage(ctx context.Context, it *Item, kind string, now tim
 				}
 				c.URL = u
 			}
-			if c.URL == "" || tried[c.URL] {
+			key := stableURL(c.URL)
+			if key == "" || tried[key] {
 				continue
 			}
-			tried[c.URL] = true
-			if cached.isRejected(c.URL) {
-				log.add(ImageAttempt{Source: c.Source, URL: c.URL, Result: ResultRejected, Detail: "rejeitada pela revisão (não é a capa deste jogo)"})
+			tried[key] = true
+			if cached.isRejected(key) {
+				log.add(ImageAttempt{Source: c.Source, URL: key, Result: ResultRejected, Detail: "rejeitada pela revisão (não é a capa deste jogo)"})
 				continue
 			}
 			if result, ok = try(c, ""); ok {
@@ -523,16 +627,28 @@ func (s *Service) checkImage(ctx context.Context, it *Item, kind string, now tim
 		}
 	}
 	// 3) forced re-scrape found nothing: keep (and revalidate) the image we already had
-	if !ok && force && cached.SourceURL != "" && !tried[cached.SourceURL] {
-		result, ok = try(imageCandidate{Source: cached.Source, URL: cached.SourceURL}, cached.ETag)
+	if !ok && force && cached.SourceURL != "" && junk == "" && !tried[cached.SourceURL] {
+		result, ok = try(imageCandidate{Source: cached.Source, URL: cached.SourceURL, Public: it.isCommunity()}, cached.ETag)
 		revalidated = ok
 	}
 
+	if !ok && ctx.Err() != nil {
+		return imageCheck{Checked: true, Found: stored} // interrupted: nothing was learned, the item stays due
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ok {
-		ai := st.AI
+		if isCover && isProjectSource(result.Source) {
+			wait := min(projectInterval, s.cfg.ImageInterval)
+			if log.anyTransient() {
+				wait = min(wait, 24*time.Hour) // a real source was down or refused us
+			}
+			result.NextCheckAt = now.Add(jitter(wait))
+		}
+		ai, projectOnly := st.AI, st.ProjectOnly
 		*st = result
+		st.Rules = coverRules
+		st.ProjectOnly = projectOnly && isProjectSource(result.Source)
 		st.Rejected = rejected
 		if result.SHA256 == cached.SHA256 {
 			st.AI = ai // same file: the review still holds
@@ -545,6 +661,16 @@ func (s *Service) checkImage(ctx context.Context, it *Item, kind string, now tim
 	st.Failures++
 	st.LastError = fmt.Sprintf("nenhuma imagem encontrada (%d fontes tentadas)", len(log))
 	st.Attempts, st.CheckedAt = log.bounded(), now
-	st.NextCheckAt = now.Add(nextInterval(s.cfg, 0, false, st.Failures) * 4)
+	retry := nextInterval(s.cfg, 0, false, st.Failures)
+	if !isCover || stored {
+		retry *= 4
+	}
+	st.NextCheckAt = now.Add(retry)
+	if isCover {
+		st.Rules = coverRules
+		if stored {
+			st.Width, st.Height, st.Fit = cached.Width, cached.Height, cached.Fit
+		}
+	}
 	return imageCheck{Checked: true, Found: st.SHA256 != "" && s.blobs.has(st.SHA256)}
 }

@@ -84,11 +84,13 @@ code {
 
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
   align-content: start;
 }
 .stack-sm {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-2);
   align-content: start;
 }
@@ -126,6 +128,7 @@ code {
   grid-area: main;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-6);
   align-content: start;
 }
@@ -461,6 +464,7 @@ code {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-auto-flow: dense; /* a faixa de anúncio não deixa buraco na fileira anterior */
   gap: var(--s-4) var(--s-3);
 }
 .tile-grid > li {

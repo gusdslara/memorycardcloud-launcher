@@ -256,11 +256,17 @@
     margin: 0;
     padding: 0;
   }
+  .ext li {
+    min-width: 0;
+  }
   .ext-badge {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     min-height: 32px;
+    height: auto;
+    max-width: 100%;
+    white-space: normal;
     text-decoration: none;
   }
   .ext-badge:hover {

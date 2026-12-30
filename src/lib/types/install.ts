@@ -97,6 +97,8 @@ export interface LiveInfo {
   images: {
     logo?: string;
     cover?: string;
+    /** "contain" = imagem paisagem, ícone ou do repositório: mostrar inteira. */
+    coverFit?: "cover" | "contain";
     gameplay?: string;
     /** Revisão por IA (go-backend/internal/catalog/ai_review.go): a capa foi conferida. */
     coverVerified?: boolean;

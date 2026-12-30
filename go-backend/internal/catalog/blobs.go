@@ -100,7 +100,25 @@ func (b blobStore) gc(keep map[string]bool) (int64, error) {
 
 // download fetches url into the blob store.
 func (s *Service) downloadBlob(ctx context.Context, u string, maxBytes int64, extra http.Header) (sha string, size int64, contentType string, etag string, notModified bool, err error) {
-	return s.downloadWith(ctx, s.client, u, maxBytes, extra)
+	return s.downloadWith(ctx, s.imgHTTP, u, maxBytes, extra)
+}
+
+// sniffImage fixes the content type of images served as something generic ("application/octet-stream").
+func (s *Service) sniffImage(sha, ctype string) string {
+	if lc := strings.ToLower(ctype); strings.HasPrefix(lc, "image/") || strings.Contains(lc, "html") {
+		return ctype
+	}
+	f, err := os.Open(s.blobs.path(sha))
+	if err != nil {
+		return ctype
+	}
+	defer f.Close()
+	head := make([]byte, 512)
+	n, _ := io.ReadFull(f, head)
+	if got := http.DetectContentType(head[:n]); strings.HasPrefix(got, "image/") {
+		return got
+	}
+	return ctype
 }
 
 func (s *Service) downloadWith(ctx context.Context, client *http.Client, u string, maxBytes int64, extra http.Header) (sha string, size int64, contentType string, etag string, notModified bool, err error) {
@@ -113,7 +131,7 @@ func (s *Service) downloadWith(ctx context.Context, client *http.Client, u strin
 			req.Header.Add(k, v)
 		}
 	}
-	if client == communityHTTP && !publicDownloadURL(req.URL) {
+	if (client == communityHTTP || client == publicImageHTTP) && !publicDownloadURL(req.URL) {
 		err = errors.New("o download exige HTTPS público")
 		return
 	}

@@ -276,7 +276,8 @@ export class InstallService {
  * up. If our copy fails (or isn't there yet), the official download is used.
  */
 async function withMirrorFallback<T>(asset: ResolvedAsset, run: (url: string) => Promise<T>, onFallback: () => void): Promise<T> {
-  const primary = asset.mirrorUrl || asset.url;
+  // ?ponte=1: sem cópia guardada, o servidor repassa a release oficial em streaming em vez de redirecionar
+  const primary = asset.mirrorUrl ? `${asset.mirrorUrl}${asset.mirrorUrl.includes("?") ? "&" : "?"}ponte=1` : asset.url;
   try {
     return await run(primary);
   } catch (e) {

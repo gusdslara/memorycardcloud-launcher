@@ -55,6 +55,7 @@ func TestAttemptLogExplainsEveryFailureAndRescrapeFixesIt(t *testing.T) {
 	it := s.cat.Get("game-port")
 	// curated cover gone (404) + an "image" that is an HTML page
 	it.Art = &ArtHints{Covers: []ArtRef{{URL: f.srv.URL + "/gone.png", Fit: "cover"}, {URL: f.srv.URL + "/site/", Fit: "contain"}}}
+	it.GithubRepo, it.Release = "", nil // no project page to fall back to (covers.go)
 	now := time.Now()
 	if r := s.checkImage(context.Background(), it, "cover", now, false); !r.Checked || r.Found {
 		t.Fatalf("expected a failed check, got %+v", r)
@@ -84,6 +85,7 @@ func TestAttemptLogExplainsEveryFailureAndRescrapeFixesIt(t *testing.T) {
 
 	// Not due again yet, but the admin forces it after Wikipedia is back.
 	wikiOK.Store(true)
+	s.imgHTTP.Transport = newPoliteTransport(http.DefaultTransport) // ...and the pause it asked for is over
 	kinds, err := s.RescrapeItem(it.ID, "cover")
 	if err != nil || len(kinds) != 1 {
 		t.Fatalf("rescrape: %v %v", kinds, err)

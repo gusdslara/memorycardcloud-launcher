@@ -36,6 +36,7 @@ export function loadLive(fetchImpl: typeof fetch = fetch) {
             logo: abs(im.logo),
             cover: abs(im.cover),
             gameplay: abs(im.gameplay),
+            coverFit: im.coverFit,
             coverVerified: im.coverVerified,
             reviewed: im.reviewed,
             shots: (im.shots ?? []).map((u: string) => abs(u)!),

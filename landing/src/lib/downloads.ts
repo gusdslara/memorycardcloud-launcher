@@ -1,9 +1,9 @@
 /**
  * Which links a visitor gets for one item on one platform.
  *
- * Primary: OUR download (/api/catalog/mirror/<id>/<platform>): the server keeps a copy of
- * the official release, verified by SHA-256, and redirects to the official file only while
- * it hasn't copied a new version yet. Secondary: the official site (GitHub, author's page).
+ * O site baixa sempre da ORIGEM (release do GitHub ou site do autor): nada de port/emulador sai do nosso
+ * servidor por aqui. A cópia/ponte do servidor (/api/catalog/mirror) é só do app. Sem o link direto da
+ * versão mais nova (catálogo ao vivo fora do ar), o botão abre a página oficial de downloads.
  * Store-only items (Play Store / App Store) can only open the store.
  */
 import { getInstallPlan, releasePageUrl, formatBytes } from "$shared/services/installPlanner.ts";
@@ -12,16 +12,15 @@ import type { LivePlatform } from "$shared/types/install";
 import type { PortItem } from "$shared/types/ports";
 import type { EmulatorItem } from "$shared/types/emulators";
 import type { NativeBuild } from "$shared/types/nativeGames";
-import { API_BASE } from "./site";
 import { absolute } from "./native";
 import { appInstallLink } from "./install";
 
 export interface DownloadOptions {
   platform: SupportedPlatform;
   available: boolean;
-  /** Our server (main button). */
+  /** Our server: só jogos nativos enviados pelo admin (não existem no GitHub). */
   ours?: { url: string; label: string };
-  /** Official source (secondary link, or the only option for stores). */
+  /** Origem oficial (release do GitHub, site do autor ou loja): botão principal de ports e emuladores. */
   official?: { url: string; label: string; host: string; direct: boolean };
   details?: string; // "v1.2.2  •  52 MB  •  Zelda64Recompiled-v1.2.2-Windows.zip"
   sha256?: string;
@@ -63,14 +62,12 @@ export function downloadOptions(
     out.official = { url: plan.openUrl, label: `Abrir na ${host}`, host, direct: false };
   } else {
     const direct = live?.officialUrl || item.downloadUrls[platform];
-    const resolvable = !!(live?.officialUrl || item.release?.assets[platform]);
-    if (resolvable) out.ours = { url: `${API_BASE}/catalog/mirror/${encodeURIComponent(item.id)}/${platform}`, label: "Baixar" };
     if (direct) {
       const host = hostLabel(direct);
-      out.official = { url: direct, label: host === "GitHub" ? "Baixar do site oficial (GitHub)" : `Baixar do site oficial (${host})`, host, direct: true };
+      out.official = { url: direct, label: host === "GitHub" ? "Baixar do GitHub" : `Baixar de ${host}`, host, direct: true };
     } else if (page) {
       const host = hostLabel(page);
-      out.official = { url: page, label: host === "GitHub" ? "Ver no site oficial (GitHub)" : "Ver no site oficial", host, direct: false };
+      out.official = { url: page, label: host === "GitHub" ? "Ver downloads no GitHub" : "Ver no site oficial", host, direct: false };
     }
   }
 
