@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"hash/fnv"
 	"image"
 	"image/color"
@@ -496,7 +497,7 @@ func TestPrereleaseOnlyRepositories(t *testing.T) {
 		case p == "/web/a/b/releases.atom":
 			fmt.Fprint(w, `<link href="https://github.com/a/b/releases/tag/plain-tag"/><link href="https://github.com/a/b/releases/tag/releases/1.2"/>`)
 		case r.URL.EscapedPath() == "/web/a/b/releases/expanded_assets/releases/1.2":
-			fmt.Fprint(w, `<a href="/a/b/releases/download/releases%2F1.2/g.apk">`)
+			io.WriteString(w, `<a href="/a/b/releases/download/releases%2F1.2/g.apk">`)
 		default:
 			http.NotFound(w, r)
 		}
