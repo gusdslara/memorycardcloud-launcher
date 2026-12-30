@@ -52,6 +52,7 @@
   let test = $state<TestResult | null>(null);
   let copied = $state(false);
   let confirmProd = $state(false);
+  let confirmRotate = $state(false);
 
   const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const envName = (e: string) => (e === "production" ? "Produção" : "Sandbox (testes)");
@@ -120,6 +121,36 @@
     }
   }
 
+  /** Segredo novo no servidor e, em seguida, o mesmo segredo no webhook do Asaas. O valor nunca aparece na tela. */
+  async function rotateToken() {
+    msg = null;
+    if (!confirmRotate) {
+      confirmRotate = true;
+      return;
+    }
+    busy = "rotate";
+    let saved = false;
+    try {
+      st = await api<Status>("/admin/payments", { method: "PUT", body: JSON.stringify({ generate_webhook_token: true }) });
+      saved = true;
+      const r = await api<{ note?: string; status: Status }>("/admin/payments/webhook", { method: "POST" });
+      st = r.status;
+      await runTest();
+      msg = hookOk
+        ? { kind: "ok", text: "Segredo trocado no servidor e no Asaas. O antigo não vale mais." }
+        : { kind: "err", text: "Segredo trocado, mas o webhook não aparece ativo no Asaas. Clique em \"Corrigir webhook\"." };
+    } catch (e) {
+      const why = (e as Error).message;
+      msg = {
+        kind: "err",
+        text: saved ? `O servidor já usa o segredo novo, mas o Asaas não foi atualizado: ${why} Clique em "Corrigir webhook" agora, senão os pagamentos não ativam.` : `Nada foi trocado: ${why}`,
+      };
+    } finally {
+      confirmRotate = false;
+      busy = "";
+    }
+  }
+
   async function resetToEnv() {
     msg = null;
     busy = "reset";
@@ -152,6 +183,15 @@
   });
 </script>
 
+{#snippet rotateButton()}
+  <div class="cluster">
+    <button class="btn btn-quiet btn-sm" onclick={rotateToken} disabled={!st?.configured || !!busy}>
+      <RefreshCw size={16} aria-hidden="true" /> {busy === "rotate" ? "Trocando…" : confirmRotate ? "Confirmar troca do segredo" : "Trocar segredo"}
+    </button>
+    {#if confirmRotate && !busy}<button class="btn btn-ghost btn-sm" onclick={() => (confirmRotate = false)}>Cancelar</button>{/if}
+  </div>
+{/snippet}
+
 <div class="stack">
   {#if loadError}
     <p class="notice notice-danger" role="alert">Não foi possível ler a configuração de pagamentos: {loadError}</p>
@@ -159,6 +199,29 @@
   {:else if !st}
     <div class="skel" aria-hidden="true"></div>
   {:else}
+    {#if st.token_source === "env"}
+      <!-- Fica até o segredo ser trocado aqui: só um segredo gerado pelo painel tem token_source "admin" -->
+      <section class="notice notice-warn rotate" aria-labelledby="rotate-title">
+        <h3 id="rotate-title"><TriangleAlert size={18} aria-hidden="true" /> Pendente: trocar o segredo do webhook do Asaas</h3>
+        <p>
+          O segredo em uso ainda é o inicial, do <code>.env</code> do servidor. É ele que prova que um aviso de pagamento veio mesmo do Asaas:
+          quem o tiver pode simular um pagamento. Este aviso some quando você trocar.
+        </p>
+        <ol>
+          <li>Escolha um horário calmo: um pagamento avisado no meio da troca pode ser recusado e reenviado depois pelo Asaas.</li>
+          <li>Clique em <strong>Trocar segredo</strong> aqui embaixo e confirme. O servidor cria o novo e já o grava no webhook do Asaas.</li>
+          <li>Confira se "Webhook" aparece como <strong>ativo</strong> no quadro abaixo.</li>
+          <li>No Asaas, em Integrações → Webhooks, veja se a fila não ficou pausada nem com avisos com erro.</li>
+          <li>Depois disso, não use "Voltar para o .env": ele traz o segredo antigo de volta.</li>
+        </ol>
+        <p>
+          O que muda: só o segredo do webhook. A chave da API, os planos e as cobranças continuam iguais. Você não precisa copiar nem enviar o
+          segredo a ninguém, nem colar em conversa.
+        </p>
+        {@render rotateButton()}
+      </section>
+    {/if}
+
     <div class="card status" aria-live="polite">
       <dl class="kv">
         <div><dt>Ambiente</dt><dd class={st.env === "production" ? "good" : ""}>{envName(st.env)}</dd></div>
@@ -217,7 +280,7 @@
       <div class="stack-sm">
         <p class="small">
           Sem o webhook o pagamento entra no Asaas, mas o plano e o "sem anúncios" não ativam. O botão abaixo cria (ou corrige) o webhook
-          na sua conta com um token secreto novo e os eventos que o servidor usa.
+          na sua conta com o segredo do servidor e os eventos que o servidor usa.
         </p>
         <div class="urlrow">
           <code>{st.webhook_url}</code>
@@ -231,6 +294,7 @@
           <button class="btn btn-primary btn-sm" onclick={setupWebhook} disabled={!st.configured || !!busy}>
             <Webhook size={16} /> {busy === "webhook" ? "Configurando…" : test?.webhook?.found ? "Corrigir webhook" : "Configurar webhook no Asaas"}
           </button>
+          {#if st.token_source !== "env"}{@render rotateButton()}{/if}
         </div>
       </div>
     </AdminSection>
@@ -251,6 +315,10 @@
 <style>
   .start { justify-self: start; }
   .status { display: grid; gap: var(--s-3); }
+  .rotate { display: grid; gap: var(--s-3); font-size: var(--fs-sm); }
+  .rotate h3 { margin: 0; font-size: var(--fs-md); }
+  .rotate p { margin: 0; }
+  .rotate ol { margin: 0; padding-left: 1.3em; display: grid; gap: var(--s-1); }
   .seg-field { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
   .segmented { display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .field { display: grid; gap: 4px; font-size: var(--fs-sm); color: var(--ink-2); min-width: 0; }

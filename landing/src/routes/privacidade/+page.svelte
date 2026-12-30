@@ -32,7 +32,7 @@
   <p>Usamos cookies essenciais: um (HttpOnly) para manter você conectado e outro para lembrar qual jogo você quis instalar pelo app.</p>
 
   <h2>Anúncios</h2>
-  <p>O site pode mostrar anúncios do Google AdSense, que ajudam a manter o serviço grátis. Pedimos ao Google anúncios não personalizados: eles não usam o seu histórico para escolher o que mostrar, mas o Google ainda pode usar cookies e o seu IP para limitar repetição, medir resultados e evitar fraude. Quem tem um plano ou comprou “Sem anúncios para sempre” não carrega nada do Google. Veja <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">como o Google usa esses dados</a>.</p>
+  <p>O site pode mostrar anúncios do Google, que ajudam a manter o serviço grátis. Pedimos ao Google anúncios não personalizados: eles não usam o seu histórico para escolher o que mostrar, mas o Google ainda pode usar cookies e o seu IP para limitar repetição, medir resultados e evitar fraude. Quem tem um plano ou comprou “Sem anúncios para sempre” não carrega nada do Google. Veja <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">como o Google usa esses dados</a>.</p>
 </article>
 
 <style>

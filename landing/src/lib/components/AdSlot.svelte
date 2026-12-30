@@ -3,68 +3,131 @@
    * Espaço de anúncio do site: um por página, sempre depois do conteúdo principal, identificado, com altura
    * reservada (não empurra a página) e carregado só quando chega perto da tela.
    *  - Com o ID do AdSense em $lib/ads.config.json: anúncio do Google (não personalizado).
-   *  - Sem ID, sem o bloco ou com bloqueador: o mesmo aviso da casa que o app mostra no computador.
+   *  - Sem ID e com "test": true: anúncio de teste do Google, identificado como teste.
+   *  - Sem o bloco, sem anúncio para mostrar ou com bloqueador: o mesmo aviso da casa que o app mostra no computador.
    *  - Quem tem plano ou comprou "Sem anúncios": nada, e nenhum script do Google é carregado.
    */
   import { computeAdFree } from "$shared/services/adPolicy.ts";
   import InfinityIcon from "lucide-svelte/icons/infinity";
   import config from "$lib/ads.config.json";
+  import { adUnitFor, testAdSize, type AdSlotName } from "$lib/ads";
   import { session } from "$lib/session";
 
-  let { slot }: { slot: keyof typeof config.slots } = $props();
+  let { slot }: { slot: AdSlotName } = $props();
 
-  const client = /^ca-pub-\d{10,}$/.test(config.client) ? config.client : "";
-  const unit = $derived(client ? config.slots[slot] : "");
+  const ad = $derived(adUnitFor(config, slot));
   // Só decide depois de saber quem é: conta sem anúncios não pode ver nem um piscar
   const show = $derived(($session.status === "anon" || !!$session.user) && !computeAdFree($session.user));
   let blocked = $state(false);
 
   type AdsQueue = unknown[] & { requestNonPersonalizedAds?: number };
-  const SCRIPT_ID = "adsbygoogle-js";
 
-  function loadScript(onfail: () => void) {
-    let s = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
+  function loadScript(id: string, src: string, onfail: () => void) {
+    let s = document.getElementById(id) as HTMLScriptElement | null;
     if (!s) {
       s = document.createElement("script");
-      s.id = SCRIPT_ID;
+      s.id = id;
       s.async = true;
       s.crossOrigin = "anonymous";
-      s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`;
+      s.src = src;
       document.head.appendChild(s);
     }
     s.addEventListener("error", onfail, { once: true });
   }
 
-  /** Pede o anúncio quando o bloco chega perto da tela (uma vez por bloco). */
-  function google(node: HTMLElement) {
+  /** Roda uma vez, quando o bloco chega perto da tela. */
+  function whenNear(node: HTMLElement, start: () => void) {
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         io.disconnect();
-        loadScript(() => (blocked = true));
-        try {
-          const w = window as unknown as { adsbygoogle?: AdsQueue };
-          const queue = (w.adsbygoogle ??= [] as AdsQueue);
-          queue.requestNonPersonalizedAds = 1;
-          queue.push({});
-        } catch {
-          blocked = true;
-        }
+        start();
       },
       { rootMargin: "300px 0px" },
     );
     io.observe(node);
-    return { destroy: () => io.disconnect() };
+    return () => io.disconnect();
+  }
+
+  function adsense(node: HTMLElement, client: string) {
+    const stop = whenNear(node, () => {
+      loadScript("adsbygoogle-js", `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`, () => (blocked = true));
+      try {
+        const w = window as unknown as { adsbygoogle?: AdsQueue };
+        const queue = (w.adsbygoogle ??= [] as AdsQueue);
+        queue.requestNonPersonalizedAds = 1;
+        queue.push({});
+      } catch {
+        blocked = true;
+      }
+    });
+    return { destroy: stop };
+  }
+
+  interface GptSlot {
+    addService(service: unknown): GptSlot;
+  }
+  interface Gpt {
+    cmd: { push(fn: () => void): unknown };
+    defineSlot(path: string, size: [number, number], id: string): GptSlot | null;
+    pubads(): {
+      setPrivacySettings(s: { nonPersonalizedAds: boolean }): unknown;
+      addEventListener(type: "slotRenderEnded", fn: (e: { slot: GptSlot; isEmpty: boolean }) => void): unknown;
+      removeEventListener(type: "slotRenderEnded", fn: (e: { slot: GptSlot; isEmpty: boolean }) => void): unknown;
+    };
+    enableServices(): void;
+    display(id: string): void;
+    destroySlots(slots: GptSlot[]): boolean;
+  }
+
+  function testAd(node: HTMLElement, path: string) {
+    let gone = false;
+    let defined: GptSlot | null = null;
+    const w = window as unknown as { googletag?: Gpt };
+    const ended = (e: { slot: GptSlot; isEmpty: boolean }) => {
+      if (e.slot === defined && e.isEmpty) blocked = true;
+    };
+    const stop = whenNear(node, () => {
+      const size = testAdSize(node.clientWidth);
+      if (!size) {
+        blocked = true;
+        return;
+      }
+      const gpt = (w.googletag ??= { cmd: [] as (() => void)[] } as unknown as Gpt);
+      loadScript("gpt-js", "https://securepubads.g.doubleclick.net/tag/js/gpt.js", () => (blocked = true));
+      gpt.cmd.push(() => {
+        if (gone) return;
+        const g = w.googletag!;
+        g.pubads().setPrivacySettings({ nonPersonalizedAds: true });
+        g.pubads().addEventListener("slotRenderEnded", ended);
+        defined = g.defineSlot(path, size, node.id)?.addService(g.pubads()) ?? null;
+        g.enableServices();
+        if (defined) g.display(node.id);
+        else blocked = true;
+      });
+    });
+    return {
+      destroy() {
+        gone = true;
+        stop();
+        if (!defined) return;
+        w.googletag?.pubads().removeEventListener("slotRenderEnded", ended);
+        w.googletag?.destroySlots([defined]);
+      },
+    };
   }
 </script>
 
 {#if show}
-  <aside class="ad" aria-label={unit && !blocked ? "Publicidade" : "Apoie o MemoryCard"}>
-    {#if unit && !blocked}
+  <aside class="ad" aria-label={ad.kind !== "house" && !blocked ? "Publicidade" : "Apoie o MemoryCard"}>
+    {#if ad.kind === "adsense" && !blocked}
       <span class="tag-ad">Publicidade</span>
-      <div class="unit" use:google>
-        <ins class="adsbygoogle" style="display:block" data-ad-client={client} data-ad-slot={unit} data-ad-format="horizontal" data-full-width-responsive="false"></ins>
+      <div class="unit" use:adsense={ad.client}>
+        <ins class="adsbygoogle" style="display:block" data-ad-client={ad.client} data-ad-slot={ad.unit} data-ad-format="horizontal" data-full-width-responsive="false"></ins>
       </div>
+    {:else if ad.kind === "test" && !blocked}
+      <span class="tag-ad">Publicidade (teste)</span>
+      <div class="unit test" id={`gpt-${slot}`} use:testAd={ad.path}></div>
     {:else}
       <div class="house">
         <InfinityIcon size={22} aria-hidden="true" />
@@ -88,6 +151,18 @@
   .unit {
     min-height: 100px;
     overflow: hidden;
+  }
+  /* Mesma altura do anúncio de teste em cada largura (testAdSize), para a página não pular */
+  .ad {
+    container-type: inline-size;
+  }
+  .unit.test {
+    min-height: 250px;
+  }
+  @container (min-width: 728px) {
+    .unit.test {
+      min-height: 90px;
+    }
   }
   .house {
     display: flex;
