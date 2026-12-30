@@ -1,9 +1,9 @@
 <script lang="ts">
   /**
    * The catalog (same lists as the app): search + system picker, then two tabs:
-   *   Jogos      → Ports (by console) and native games for the chosen system
+   *   Ports      → by console, for the chosen system
    *   Emuladores → best first per console; with "Todos", every emulator with its system badges
-   * Used by /games, /ports and /emuladores (they only change the starting tab).
+   * Used by /ports and /emuladores (they only change the starting tab).
    */
   import { onMount } from "svelte";
   import ItemArt from "$shared/components/ItemArt.svelte";
@@ -15,10 +15,9 @@
   import type { EmulatorItem } from "$shared/types/emulators";
   import { emulators, groupEmulatorsForPlatform, ports, projects, consoleLabel, typeShort, projectScore, portOptions, SYSTEM_ORDER } from "$lib/catalog";
   import { live, reviewSummaries, tileRating } from "$lib/live";
-  import { nativeGames, loadNativeGames, absolute, type NativeGame } from "$lib/native";
   import { PLATFORMS, PLATFORM_NAME, detectPlatform } from "$lib/site";
 
-  type Tab = "ports" | "nativos" | "emuladores";
+  type Tab = "ports" | "emuladores";
   let { start = "ports" }: { start?: Tab } = $props();
 
   let platform = $state<SupportedPlatform | "all">("windows");
@@ -33,10 +32,9 @@
     const p = q.get("plataforma");
     platform = p === "todos" ? "all" : PLATFORMS.includes(p as SupportedPlatform) ? (p as SupportedPlatform) : detectPlatform();
     const a = q.get("aba");
-    if (a === "ports" || a === "nativos" || a === "emuladores") tab = a;
+    if (a === "ports" || a === "emuladores") tab = a;
     if (q.get("q")) query = q.get("q")!;
     if (q.get("ordem") === "az") sort = "az";
-    loadNativeGames();
   });
 
   // Keep the choice in the URL (shareable, survives back/forward)
@@ -100,15 +98,6 @@
     return [["Todos", projects(portPool).length] as const, ...counts.entries()];
   });
 
-  // ---- Native games
-  const natives = $derived(
-    $nativeGames.list.filter(
-      (g) => (platform === "all" || g.builds.some((b) => b.platform === platform)) && has([g.title, g.developer, g.publisher, g.genre, String(g.year ?? "")]),
-    ),
-  );
-  const nativePlatforms = (g: NativeGame) => PLATFORMS.filter((p) => g.builds.some((b) => b.platform === p));
-  const nativeLabel = $derived(platform === "all" ? "Nativos" : PLATFORM_NAME[platform]);
-
   // ---- Emulators
   const emuMatch = (e: EmulatorItem) => has([e.name, e.system, e.author, ...(e.tags ?? [])]);
   /** For one system: best first (curated picks). For "Todos": every emulator, grouped by console. */
@@ -128,7 +117,7 @@
   const emuCount = $derived(emuGroups.reduce((n, g) => n + g.options.length, 0));
 
   const placeholder = $derived(
-    tab === "emuladores" ? "Buscar emulador ou console (Switch, PS2…)" : tab === "nativos" ? "Buscar jogo (GTA, Fallout…)" : "Buscar jogo ou port (Zelda, Sonic…)",
+    tab === "emuladores" ? "Buscar emulador ou console (Switch, PS2…)" : "Buscar jogo ou port (Zelda, Sonic…)",
   );
   const systemText = $derived(platform === "all" ? "todos os sistemas" : PLATFORM_NAME[platform]);
 </script>
@@ -151,18 +140,9 @@
 
 <div class="wrap tabsbar">
   <div class="maintabs" role="tablist" aria-label="Catálogo">
-    <button role="tab" aria-selected={tab !== "emuladores"} onclick={() => tab === "emuladores" && (tab = "nativos")}>Jogos</button>
+    <button role="tab" aria-selected={tab === "ports"} onclick={() => (tab = "ports")}>Ports <span class="n">{groups.length}</span></button>
     <button role="tab" aria-selected={tab === "emuladores"} onclick={() => (tab = "emuladores")}>Emuladores <span class="n">{emuCount}</span></button>
   </div>
-  {#if tab !== "emuladores"}
-    <div class="segmented subtabs" role="tablist" aria-label="Tipo de jogo">
-      <button class="chip" role="tab" aria-selected={tab === "ports"} onclick={() => (tab = "ports")}>Ports <span class="n">{groups.length}</span></button>
-      <button class="chip" role="tab" aria-selected={tab === "nativos"} onclick={() => (tab = "nativos")}>
-        {#if platform !== "all"}<PlatformIcon platform={platform} size={14} />{/if}
-        {nativeLabel} <span class="n">{natives.length}</span>
-      </button>
-    </div>
-  {/if}
 </div>
 
 {#if tab === "ports"}
@@ -230,38 +210,6 @@
           </div>
         {/key}
       {/if}
-    {/if}
-  </section>
-{:else if tab === "nativos"}
-  <section class="wrap block" aria-label="Jogos nativos">
-    <p class="count muted">
-      Jogos que rodam direto em {systemText}, sem emulador: o app baixa do nosso servidor, instala e já cria o atalho com backup do save.
-    </p>
-    {#if $nativeGames.status === "loading" || $nativeGames.status === "idle"}
-      <ul class="tile-grid" aria-hidden="true">{#each Array(12) as _}<li class="tile-skeleton"></li>{/each}</ul>
-    {:else if natives.length === 0}
-      <p class="empty">
-        {#if $nativeGames.status === "offline"}Não deu para carregar a lista agora. Tente de novo em instantes.
-        {:else if q}Nenhum jogo com esse nome para {systemText}.
-        {:else}Ainda não há jogos nativos para {systemText}. Estamos adicionando aos poucos.{/if}
-      </p>
-    {:else}
-      <ul class="tile-grid">
-        {#each natives as g (g.id)}
-          <li>
-            <PortTile
-              href={`/jogo/?id=${g.id}`}
-              title={g.title}
-              sub={[g.year, g.developer].filter(Boolean).join(" · ") || "Jogo nativo"}
-              meta={g.genre ?? undefined}
-              seed={g.genre ?? g.title}
-              label={g.year ? String(g.year) : "PC"}
-              sources={g.cover_url ? [{ url: absolute(g.cover_url)!, fit: "cover" }] : []}
-              platforms={nativePlatforms(g)}
-            />
-          </li>
-        {/each}
-      </ul>
     {/if}
   </section>
 {:else}
@@ -350,8 +298,7 @@
   .platforms {
     max-width: 100%;
   }
-  .platforms .chip,
-  .subtabs .chip {
+  .platforms .chip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -395,9 +342,6 @@
     font: 500 var(--fs-sm) / 1 var(--body);
     color: var(--faint);
     vertical-align: middle;
-  }
-  .subtabs {
-    margin-bottom: var(--s-3);
   }
   .n {
     font-size: 11px;
@@ -535,9 +479,6 @@
     }
     .maintabs button {
       font-size: 22px;
-    }
-    .subtabs {
-      width: 100%;
     }
     .console-select {
       display: block;

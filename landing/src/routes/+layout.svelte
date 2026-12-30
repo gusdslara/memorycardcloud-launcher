@@ -17,14 +17,13 @@
     page.url.pathname; // close the mobile menu on navigation
     menuOpen = false;
   });
-  // Jogos = jogos nativos da plataforma (aba "nativos" do catálogo); Ports = ports/recomps; Web Ports = jogar no navegador.
+  // Mesmos nomes do app: Ports = ports/recomps; Web Ports = jogar no navegador.
   // "Baixar o app" fica sempre à vista como botão (desktop) e no fim do menu (celular).
   const links = [
-    { href: "/games/", label: "Jogos", match: /^\/(games|jogo)\// },
-    { href: "/ports/", label: "Ports", match: /^\/ports\// },
+    { href: "/ports/", label: "Ports", match: /^\/(ports|jogo)\// },
     { href: "/web-ports/", label: "Web Ports", match: /^\/web-ports\// },
     { href: "/emuladores/", label: "Emuladores", match: /^\/emuladores\// },
-    { href: "/pedidos/", label: "Pedir jogo", match: /^\/pedidos\// },
+    { href: "/pedidos/", label: "Pedir port", match: /^\/pedidos\// },
     { href: "/planos/", label: "Planos", match: /^\/planos\// },
   ];
   const SITE = "https://memorycard.cloud";
@@ -100,14 +99,13 @@
     <div class="stack-sm about">
       <a class="brand" href="/"><img src="/logo.png" alt="" width="28" height="28" /> <span class="name">MemoryCard<span class="dot">.cloud</span></span></a>
       <p>
-        Launcher com cloud save: instala ports, jogos e emuladores com 1 clique, já configurados, faz backup automático dos seus saves
+        Launcher com cloud save: instala ports e emuladores com 1 clique, já configurados, faz backup automático dos seus saves
         e abre web ports direto no navegador.
       </p>
       <p class="fine legal-foot">{LEGAL_NOTICE}</p>
     </div>
     <nav aria-label="Catálogo" class="stack-sm">
       <strong>Catálogo</strong>
-      <a href="/games/">Jogos</a>
       <a href="/ports/">Ports</a>
       <a href="/web-ports/">Web Ports</a>
       <a href="/emuladores/">Emuladores</a>

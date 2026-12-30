@@ -64,7 +64,7 @@
 
 <svelte:head>
   <title>Baixar o MemoryCard para {PLATFORM_NAME[chosen]} | MemoryCard.cloud</title>
-  <meta name="description" content="Baixe o app MemoryCard para Windows, Linux, macOS ou Android: instala ports, jogos e emuladores com 1 clique e faz backup automático dos seus saves." />
+  <meta name="description" content="Baixe o app MemoryCard para Windows, Linux, macOS ou Android: instala ports e emuladores com 1 clique e faz backup automático dos seus saves." />
 </svelte:head>
 
 <div class="wrap page">
@@ -79,7 +79,7 @@
     {:else if visitor === "ios" && !$appReleases.byPlatform.ios}
       <p class="lead muted">O MemoryCard para iPhone e iPad está a caminho (pela App Store / TestFlight). Enquanto isso, use no PC ou no Android; o catálogo mostra os emuladores de iOS com link oficial.</p>
     {:else}
-      <p class="lead muted">Instala ports, jogos e emuladores com 1 clique e faz backup automático dos seus saves.</p>
+      <p class="lead muted">Instala ports e emuladores com 1 clique e faz backup automático dos seus saves.</p>
     {/if}
   </header>
 
@@ -115,7 +115,7 @@
       </div>
 
       {#if $appReleases.status === "ready" && !rel}
-        <p class="notice notice-warn">A versão para {PLATFORM_NAME[chosen]} sai em breve. Enquanto isso, veja os downloads diretos no <a href="/games/">catálogo</a>.</p>
+        <p class="notice notice-warn">A versão para {PLATFORM_NAME[chosen]} sai em breve. Enquanto isso, veja os downloads diretos no <a href="/ports/">catálogo</a>.</p>
       {:else}
         <a class="btn btn-primary btn-lg dl" href={app.url} rel="nofollow" onclick={() => (started = chosen)}>
           <Download size={20} aria-hidden="true" /> Baixar para {PLATFORM_NAME[chosen]}

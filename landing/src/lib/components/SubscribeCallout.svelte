@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** "Assine" block reused on the home, /games and every port/emulator page. */
+  /** "Assine" block reused on the home, the catalog and every port/emulator page. */
   import { onMount } from "svelte";
   import { plans, loadPlans, brl, BASE_STORAGE } from "$lib/plans";
 

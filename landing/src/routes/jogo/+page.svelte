@@ -40,9 +40,7 @@
 
 <article class="wrap detail">
   <nav class="crumbs" aria-label="Você está em">
-    <a href="/games/">Jogos</a>
-    <span aria-hidden="true">/</span>
-    <a href="/games/?aba=nativos">Nativos</a>
+    <a href="/ports/">Ports</a>
     {#if game}<span aria-hidden="true">/</span><span>{game.title}</span>{/if}
   </nav>
 
@@ -51,7 +49,7 @@
   {:else if status === "missing" || !game}
     <div class="card card-lg pad">
       <h1>Jogo não encontrado</h1>
-      <p class="muted">Ele pode ter saído do catálogo. Veja os <a href="/games/?aba=nativos">jogos disponíveis</a>.</p>
+      <p class="muted">Ele pode ter saído do catálogo. Veja os <a href="/ports/">ports disponíveis</a>.</p>
     </div>
   {:else}
     <div class="detail-grid">

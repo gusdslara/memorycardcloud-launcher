@@ -21,7 +21,7 @@
 
 <script lang="ts">
   /**
-   * Three stacked memory cards (Ports, Jogos, Emuladores). The front one shows its list;
+   * Stacked memory cards (Ports, Emuladores, Web Ports). The front one shows its list;
    * they shuffle on their own every few seconds, or on click / tab.
    */
   import { onMount } from "svelte";

@@ -34,7 +34,6 @@
     WEB_STATUS_LABEL,
   } from "$lib/catalog";
   import { live, reviewSummaries, tileRating, hiddenWebPorts, loadHiddenWebPorts } from "$lib/live";
-  import { nativeGames, loadNativeGames, absolute } from "$lib/native";
   import { APP_DOWNLOADS, PLATFORMS, PLATFORM_NAME, detectPlatform } from "$lib/site";
   import { BASE_STORAGE } from "$lib/plans";
   import MemoryCardScroll, { type ScrollSection } from "$lib/components/MemoryCardScroll.svelte";
@@ -46,7 +45,6 @@
   onMount(() => {
     visitor = detectPlatform();
     loadHiddenWebPorts();
-    loadNativeGames();
   });
 
   /** Os mais jogados primeiro (nota do catálogo: estrelas × relatos dos jogadores). */
@@ -61,7 +59,6 @@
   const webShowcase = $derived(webPortsByStatus(shownWebPorts).slice(0, 6));
   const webReady = $derived(shownWebPorts.filter((w) => webPortStatus(w) === "hosted" || webPortStatus(w) === "ready").length);
   const hasApp = $derived(!!APP_DOWNLOADS[visitor] && !APP_DOWNLOADS[visitor]?.soon);
-  const nativeCount = $derived($nativeGames.list.length);
 
   const decks = $derived<Deck[]>([
     {
@@ -79,25 +76,10 @@
       })),
     },
     {
-      key: "jogos",
-      label: "Jogos",
-      count: nativeCount,
-      href: "/games/?aba=nativos",
-      shape: "cover",
-      empty: "Clássicos de PC e Android prontos para jogar, sem instalar nada à parte. Chegando aos poucos.",
-      items: $nativeGames.list.slice(0, 10).map((g) => ({
-        title: g.title,
-        seed: g.genre ?? g.title,
-        label: g.year ? String(g.year) : "PC",
-        sources: g.cover_url ? [{ url: absolute(g.cover_url)!, fit: "cover" as const }] : [],
-        href: `/jogo/?id=${g.id}`,
-      })),
-    },
-    {
       key: "emuladores",
       label: "Emuladores",
       count: emulators.length,
-      href: "/games/?aba=emuladores",
+      href: "/emuladores/",
       shape: "logo",
       items: groupEmulatorsForPlatform(emulators, visitor)
         .map((g) => g.options[0])
@@ -125,12 +107,12 @@
 
   const sections = $derived<ScrollSection[]>([
     {
-      eyebrow: `${ports.length} ports · ${emulators.length} emuladores${nativeCount ? ` · ${nativeCount} jogos` : ""}`,
-      title: "Ports, jogos e emuladores instalados com 1 clique.",
+      eyebrow: `${ports.length} ports · ${emulators.length} emuladores`,
+      title: "Ports e emuladores instalados com 1 clique.",
       text: "Sem passos extras e sem configurar nada: você escolhe, clica em Instalar e joga. O MemoryCard baixa, instala e deixa tudo pronto para o seu aparelho, com backup automático dos seus saves.",
       ctas: [
         { href: "/baixar/", label: hasApp ? `Baixar para ${PLATFORM_NAME[visitor]}` : "Baixar o app", primary: true },
-        { href: "/games/", label: "Ver jogos" },
+        { href: "/ports/", label: "Ver ports" },
       ],
       note: "App grátis para Windows, Linux, macOS e Android.",
     },
@@ -149,22 +131,22 @@
     },
     {
       title: "Um launcher para tudo.",
-      text: "Ports nativos, recomps, clássicos de PC e Android e o melhor emulador de cada console, num lugar só e sempre na versão mais nova.",
+      text: "Ports nativos, recomps e o melhor emulador de cada console, num lugar só e sempre na versão mais nova.",
       ctas: [
         { href: "/baixar/", label: "Baixar o app", primary: true },
-        { href: "/games/", label: "Ver catálogo" },
+        { href: "/ports/", label: "Ver catálogo" },
       ],
     },
   ]);
 
   const steps = [
     { icon: Download, t: "Instale o app", d: "Windows, Linux, macOS ou Android. Ele reconhece o aparelho e mostra só o que roda nele." },
-    { icon: MousePointerClick, t: "Clique em Instalar", d: "Port, jogo ou emulador: um clique baixa, instala e configura. Se o port usa o seu jogo original, o app encontra o arquivo sozinho." },
+    { icon: MousePointerClick, t: "Clique em Instalar", d: "Port ou emulador: um clique baixa, instala e configura. Se o port usa o seu jogo original, o app encontra o arquivo sozinho." },
     { icon: Gamepad, t: "Jogue", d: "Controle, resolução e pasta de saves já vêm prontos. A partir daí o backup é automático." },
   ];
   const features = [
     { icon: Wand, t: "Zero configuração", d: "Cada item já vem com a config certa para o seu aparelho: desempenho, resolução, shaders e controle." },
-    { icon: Layers, t: "Launcher único", d: "Ports, jogos e emuladores lado a lado, com capa, botão Jogar e atualizações num lugar só." },
+    { icon: Layers, t: "Launcher único", d: "Ports e emuladores lado a lado, com capa, botão Jogar e atualizações num lugar só." },
     { icon: HardDrive, t: "Backup local automático", d: "O app vigia a pasta de saves e guarda uma cópia a cada mudança. Grátis." },
     { icon: CloudUpload, t: `Cloud save (${BASE_STORAGE})`, d: "Na assinatura, cada backup sobe para a nuvem sozinho. Sem botão de enviar." },
     { icon: RefreshCw, t: "Sempre o save mais novo", d: "Ao abrir o app, ele compara o save do aparelho com o da nuvem e baixa o mais recente." },
@@ -175,7 +157,7 @@
 </script>
 
 <svelte:head>
-  <title>MemoryCard.cloud: ports, jogos e emuladores com 1 clique e backup automático dos saves</title>
+  <title>MemoryCard.cloud: ports e emuladores com 1 clique e backup automático dos saves</title>
   <meta property="og:title" content="MemoryCard.cloud: seus jogos com 1 clique e o save na nuvem" />
   <meta
     property="og:description"
@@ -183,7 +165,7 @@
   />
   <meta
     name="description"
-    content={`Instale ports, jogos e emuladores com 1 clique, sem configurar nada. Backup local automático dos saves e, na assinatura, cloud save de ${BASE_STORAGE} que sempre usa o save mais novo entre PC e celular.`}
+    content={`Instale ports e emuladores com 1 clique, sem configurar nada. Backup local automático dos saves e, na assinatura, cloud save de ${BASE_STORAGE} que sempre usa o save mais novo entre PC e celular.`}
   />
 </svelte:head>
 
@@ -319,12 +301,12 @@
 
 <section class="wrap block" aria-labelledby="news-title">
   <p class="eyebrow">Novo no app</p>
-  <h2 id="news-title">Mais jogos e um jeito simples de apoiar</h2>
+  <h2 id="news-title">Mais ports e um jeito simples de apoiar</h2>
   <ul class="news">
     <li class="card">
       <span class="ico" aria-hidden="true"><Gamepad size={22} strokeWidth={2} /></span>
-      <h3>Área Jogos, com Ports</h3>
-      <p class="muted">Mais de 1.600 ports nativos e recomps prontos para instalar com 1 clique, ao lado dos jogos nativos de PC e Android.</p>
+      <h3>Ports na tela inicial</h3>
+      <p class="muted">Mais de 1.600 ports nativos e recomps prontos para instalar com 1 clique.</p>
       <a class="more" href="/ports/">Ver os ports →</a>
     </li>
     <li class="card adfree">
