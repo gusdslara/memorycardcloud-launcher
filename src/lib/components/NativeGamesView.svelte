@@ -38,11 +38,11 @@
   } from "./ui";
 
   export let platform: SupportedPlatform = "windows";
-  /** Busca vinda da aba Jogos (uma busca só para Ports e jogos nativos); null = usa a própria. */
+  /** Busca vinda de fora; null = usa a própria. */
   export let externalQuery: string | null = null;
 
   const dispatch = createEventDispatcher<{ count: number }>();
-  /** Recarrega a lista (botão fica na barra da aba Jogos). */
+  /** Recarrega a lista (botão fica na barra da GamesView). */
   export function reload() {
     return load();
   }
@@ -198,7 +198,7 @@
     <EmptyState
       icon={Gamepad2}
       title={q ? "Nenhum jogo com esse nome" : "Ainda não há jogos para este sistema"}
-      description="Os clássicos chegam aos poucos. Enquanto isso, veja os ports na aba ao lado."
+      description="Os clássicos chegam aos poucos. Enquanto isso, veja os Ports."
     >
       {#if q}
         {#if externalQuery === null}

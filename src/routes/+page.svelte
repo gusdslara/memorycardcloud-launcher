@@ -49,6 +49,7 @@
     Settings,
     Crown,
     Bell,
+    EllipsisVertical,
   } from "lucide-svelte";
 
   // Stores & Services
@@ -67,9 +68,9 @@
 
   // State
   type MainTab = "saves" | "recomps" | "emulators" | "webports" | "scanner" | "organizer" | "tools" | "mods" | "library" | "vr";
-  // Abre em Jogos › Ports: é o que a maioria vem buscar
+  // Abre em Ports: é o que a maioria vem buscar
   let activeMainTab: MainTab = "recomps";
-  /** Inside "Jogos": ports (padrão) or the native games of this system */
+  /** "native" só pelo link memorycard://install/native/<id> do site; não tem aba */
   let gamesTab: "ports" | "native" = "ports";
   let showMoreSheet = false;
 
@@ -81,8 +82,8 @@
     if (key === "saves") {
       activeMainTab = "saves";
     } else if (key === "games") {
-      // Ports e jogos nativos ficam juntos em "Jogos" (abas dentro da tela)
       activeMainTab = "recomps";
+      gamesTab = "ports";
     } else if (key === "webports") {
       activeMainTab = "webports";
     } else if (key === "emulators") {
@@ -107,7 +108,7 @@
   // "Abrir em Ferramentas" de qualquer tela (página do port, organizador…)
   $: if ($toolsNav) activeMainTab = "tools";
 
-  // Voltar do sistema (Android): de qualquer aba volta para Jogos; só de Jogos é que sai do app
+  // Voltar do sistema (Android): de qualquer aba volta para Ports; só de Ports é que sai do app
   let releaseTabBack: (() => void) | null = null;
   $: syncTabBack(activeMainTab);
   function syncTabBack(tab: MainTab) {
@@ -124,7 +125,7 @@
   }
 
   $: navItems = [
-    { key: "games" as NavKey, label: "Jogos", fullLabel: "Jogos", icon: Sparkles, primaryMobile: true, badge: "1-Clique" },
+    { key: "games" as NavKey, label: "Ports", fullLabel: "Ports", icon: Sparkles, primaryMobile: true, badge: "1-Clique" },
     { key: "emulators" as NavKey, label: "Emuladores", fullLabel: "Emuladores", icon: Gamepad2, primaryMobile: true, badge: "1-Clique" },
     { key: "saves" as NavKey, label: "Saves", fullLabel: "Saves & Backup", icon: HardDrive, primaryMobile: true },
     { key: "webports" as NavKey, label: "Web Ports", fullLabel: "Web Ports Online", icon: Globe, primaryMobile: true, badge: "Web" },
@@ -663,9 +664,7 @@
         plansModalSelectedTier = e.detail.tier;
         showPlansModal = true;
       }}
-      moreOpen={showMoreSheet}
       on:openSettings={() => (showSettings = true)}
-      on:openMore={() => (showMoreSheet = true)}
       on:statusMessage={(e) => (statusMessage = e.detail)}
     />
 
@@ -749,10 +748,24 @@
     </button>
   {/each}
 
+  <!-- Sempre o último: ponta direita da barra -->
+  <button
+    type="button"
+    aria-label="Mais opções"
+    aria-haspopup="dialog"
+    aria-expanded={showMoreSheet}
+    on:click={() => (showMoreSheet = true)}
+    class="flex-1 min-h-[52px] py-1 px-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors border-0 bg-transparent cursor-pointer {showMoreSheet
+      ? 'text-action font-semibold'
+      : 'text-muted hover:text-ink'}"
+  >
+    <EllipsisVertical size={19} strokeWidth={2} />
+    <span class="truncate max-w-full">Mais</span>
+  </button>
 </nav>
 
-<!-- "Mais opções" (botão de 3 pontos da barra do topo). No celular inclui as telas que não cabem na barra de baixo;
-     no tablet/desktop elas já estão na barra lateral, então ficam só Planos e Configurações. -->
+<!-- "Mais opções" (último botão da barra de baixo, só no celular): as telas que não cabem na barra, Novidades,
+     Planos e Configurações. No tablet/desktop tudo isso já está na barra lateral. -->
 <Modal bind:isOpen={showMoreSheet} title="Mais opções" maxWidth="sm">
   <div class="grid gap-1.5">
     <div class="contents sm:hidden">

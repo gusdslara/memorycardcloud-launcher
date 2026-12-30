@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Aba "Web Ports": mesma grade de capas da aba Jogos (tiles compartilhados em styles/tiles.css).
+   * Aba "Web Ports": mesma grade de capas da aba Ports (tiles compartilhados em styles/tiles.css).
    * Toque na capa = detalhes; botão no canto = jogar. Os hospedados por nós abrem DENTRO do app
    * (WebPortPlayer); os demais abrem a página de jogar do projeto no navegador.
    */
@@ -33,7 +33,7 @@
   import { webPortTarget } from "../webPortPlay";
   import { LEGAL_NOTICE } from "../legal";
   import { Button, IconButton, Badge, Chip, Segmented, SearchInput, EmptyState, Modal } from "./ui";
-  // Grade de capas / linhas compartilhadas com a aba Jogos
+  // Grade de capas / linhas compartilhadas com a aba Ports
   import "../styles/tiles.css";
 
   const dispatch = createEventDispatcher<{ installPort: string }>();

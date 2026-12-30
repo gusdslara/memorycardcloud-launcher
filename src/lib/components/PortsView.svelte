@@ -55,19 +55,19 @@
     SearchInput,
   } from "./ui";
 
-  /** Inside the "Jogos" tab: no page title/description, just search + list. */
+  /** Inside the "Ports" tab: no page title/description, just search + list. */
   export let embedded = false;
-  /** Busca vinda de fora (a aba Jogos tem uma busca só para Ports e Android); null = usa a própria. */
+  /** Busca vinda de fora (a barra da aba Ports); null = usa a própria. */
   export let query: string | null = null;
   /** grid = capas (padrão); list = linhas compactas */
   export let viewMode: "grid" | "list" = "grid";
 
   const dispatch = createEventDispatcher<{ count: number }>();
-  /** Abre "Adicionar port" (botão fica na barra da aba Jogos). */
+  /** Abre "Adicionar port" (botão fica na barra da aba Ports). */
   export function openAddCustom() {
     showAddCustomModal = true;
   }
-  /** Recarrega o catálogo (botão fica na barra da aba Jogos). */
+  /** Recarrega o catálogo (botão fica na barra da aba Ports). */
   export function reload() {
     return loadInitialData();
   }
@@ -448,7 +448,7 @@
 </script>
 
 <div class="space-y-3">
-  <!-- Fora da aba Jogos: título curto + busca + ações numa linha -->
+  <!-- Fora da aba Ports: título curto + busca + ações numa linha -->
   {#if !embedded}
     <header class="flex items-center gap-2">
       <h2 class="text-lg font-display font-bold text-ink flex items-center gap-2 mr-auto">

@@ -3,7 +3,7 @@
   import { t } from "svelte-i18n";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { User, EllipsisVertical, LogOut, LogIn, Infinity as InfinityIcon } from "lucide-svelte";
+  import { User, LogOut, LogIn, Infinity as InfinityIcon } from "lucide-svelte";
 
   import {
     auth,
@@ -16,9 +16,7 @@
   export let displayStorageLimit = 0;
   export let promoAvailable = false;
   export let promoText = "";
-  export let pageTitle = "Jogos";
-  /** O menu "Mais opções" está aberto (para o aria-expanded do botão de 3 pontos). */
-  export let moreOpen = false;
+  export let pageTitle = "Ports";
 
   // Comprou o "Sem anúncios" (R$ 10, uma vez), tem plano de nuvem ativo ou é admin: sem o botão de apoio
   $: adFree = $isAdFree;
@@ -26,7 +24,6 @@
   const dispatch = createEventDispatcher<{
     openPlansModal: { tier: string };
     openSettings: void;
-    openMore: void;
     statusMessage: string;
     quickNavigate: string;
   }>();
@@ -127,15 +124,5 @@
       <!-- Um só botão de entrar, só com o ícone (o nome fica no aria-label e no tooltip) -->
       <IconButton variant="primary" size="sm" label={$t("app.signIn")} icon={LogIn} on:click={() => openUrl("https://memorycard.cloud/entrar/")} />
     {/if}
-
-    <!-- Mais opções (Configurações, Planos e as telas que não cabem na barra) sempre na ponta direita -->
-    <IconButton
-      label="Mais opções"
-      variant="quiet"
-      size="sm"
-      icon={EllipsisVertical}
-      active={moreOpen}
-      on:click={() => dispatch("openMore")}
-    />
   </div>
 </header>

@@ -1,20 +1,18 @@
 <script lang="ts">
   /**
-   * Aba "Jogos" (a tela inicial do app): Ports (padrão) e os jogos nativos deste sistema.
-   * Uma busca só para as duas: se o que você digitou só existe na outra aba, ela abre sozinha.
+   * Aba "Ports" (a tela inicial do app). Os jogos nativos não têm aba: a tela deles só abre
+   * pelo link memorycard://install/native/<id> do site.
    */
   import { onDestroy, onMount } from "svelte";
-  import { LayoutGrid, List, Plus, RefreshCw } from "lucide-svelte";
+  import { ArrowLeft, LayoutGrid, List, Plus, RefreshCw } from "lucide-svelte";
   import type { SupportedPlatform } from "../types/ports";
   import { PortsService } from "../services/portsService";
   import PortsView from "./PortsView.svelte";
   import NativeGamesView from "./NativeGamesView.svelte";
-  import PlatformIcon from "./PlatformIcon.svelte";
-  import { Segmented, Chip, IconButton, SearchInput } from "./ui";
+  import { Button, IconButton, SearchInput } from "./ui";
 
   export let tab: "ports" | "native" = "ports";
 
-  const NAME: Record<SupportedPlatform, string> = { windows: "Windows", linux: "Linux", macos: "macOS", android: "Android", ios: "iOS" };
   let platform: SupportedPlatform = "windows";
   let ready = false;
   onMount(async () => {
@@ -22,7 +20,7 @@
     ready = true;
   });
 
-  // ---- busca única (com um respiro para não refiltrar 1.500 jogos a cada tecla)
+  // ---- busca (com um respiro para não refiltrar 1.500 jogos a cada tecla)
   let searchInput = "";
   let query = "";
   let debounce: ReturnType<typeof setTimeout>;
@@ -32,21 +30,6 @@
     debounce = setTimeout(() => (query = v), 140);
   }
   onDestroy(() => clearTimeout(debounce));
-
-  // ---- contagens das duas abas (cada lista avisa quantos itens mostra)
-  let counts: Record<"ports" | "native", number | null> = { ports: null, native: null };
-
-  // Buscou algo que só existe na outra aba: troca de aba sozinho (uma vez por busca)
-  let jumpedFor = "";
-  $: {
-    const q = query.trim();
-    const other = tab === "ports" ? "native" : "ports";
-    if (q && q !== jumpedFor && counts[tab] === 0 && (counts[other] ?? 0) > 0) {
-      jumpedFor = q;
-      tab = other;
-    }
-    if (!q) jumpedFor = "";
-  }
 
   // ---- grade ou lista (lembrado neste aparelho)
   const VIEW_KEY = "mc_games_view";
@@ -79,52 +62,35 @@
 </script>
 
 <div class="space-y-3">
-  <SearchInput bind:value={searchInput} placeholder="Buscar jogo, port ou autor…" ariaLabel="Buscar jogos" />
-
-  <!-- Abas + ações na mesma linha -->
-  <div class="flex items-center gap-1.5">
-    <Segmented ariaLabel="Tipo de jogo" class="w-fit">
-      <Chip active={tab === "ports"} count={counts.ports ?? undefined} on:click={() => (tab = "ports")}>Ports</Chip>
-      <Chip active={tab === "native"} count={counts.native ?? undefined} on:click={() => (tab = "native")}>
-        <PlatformIcon {platform} size={14} />
-        <span class="hidden min-[420px]:inline">{NAME[platform]}</span>
-        <span class="sr-only min-[420px]:hidden">{NAME[platform]}</span>
-      </Chip>
-    </Segmented>
-    <div class="ml-auto flex items-center gap-1">
-      {#if tab === "ports"}
-        <!-- Um botão só: mostra o ícone do modo para onde vai -->
-        <IconButton
-          size="sm"
-          variant="ghost"
-          label={viewMode === "grid" ? "Ver em lista" : "Ver em grade"}
-          icon={viewMode === "grid" ? List : LayoutGrid}
-          on:click={() => setView(viewMode === "grid" ? "list" : "grid")}
-        />
-        <IconButton size="sm" variant="ghost" label="Adicionar port" icon={Plus} on:click={() => portsView?.openAddCustom()} />
-      {/if}
+  {#if tab === "native"}
+    <!-- Só chega aqui pelo botão "instalar pelo app" de um jogo nativo do site -->
+    <div class="flex items-center gap-1.5">
+      <Button size="sm" variant="quiet" icon={ArrowLeft} on:click={() => (tab = "ports")}>Voltar para Ports</Button>
+      <div class="ml-auto">
+        <IconButton size="sm" variant="ghost" label="Recarregar" icon={RefreshCw} loading={reloading} on:click={reload} />
+      </div>
+    </div>
+    {#if ready}
+      <NativeGamesView bind:this={nativeView} {platform} externalQuery="" />
+    {/if}
+  {:else}
+    <div class="flex items-center gap-1">
+      <SearchInput class="flex-1 min-w-0 mr-1" bind:value={searchInput} placeholder="Buscar port ou autor…" ariaLabel="Buscar ports" />
+      <!-- Um botão só: mostra o ícone do modo para onde vai -->
+      <IconButton
+        size="sm"
+        variant="ghost"
+        label={viewMode === "grid" ? "Ver em lista" : "Ver em grade"}
+        icon={viewMode === "grid" ? List : LayoutGrid}
+        on:click={() => setView(viewMode === "grid" ? "list" : "grid")}
+      />
+      <IconButton size="sm" variant="ghost" label="Adicionar port" icon={Plus} on:click={() => portsView?.openAddCustom()} />
       <IconButton size="sm" variant="ghost" label="Recarregar" icon={RefreshCw} loading={reloading} on:click={reload} />
     </div>
-  </div>
-
-  <!-- As duas ficam montadas (a busca precisa das contagens das duas); só uma aparece -->
-  <div class:hidden={tab !== "ports"}>
-    <PortsView
-      bind:this={portsView}
-      embedded
-      {query}
-      {viewMode}
-      on:count={(e) => (counts = { ...counts, ports: e.detail })}
-    />
-  </div>
-  {#if ready}
-    <div class:hidden={tab !== "native"}>
-      <NativeGamesView
-        bind:this={nativeView}
-        {platform}
-        externalQuery={query}
-        on:count={(e) => (counts = { ...counts, native: e.detail })}
-      />
-    </div>
   {/if}
+
+  <!-- Continua montada (só escondida) para não perder filtros e rolagem -->
+  <div class:hidden={tab !== "ports"}>
+    <PortsView bind:this={portsView} embedded {query} {viewMode} />
+  </div>
 </div>
