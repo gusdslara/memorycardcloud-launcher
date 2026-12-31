@@ -1,6 +1,6 @@
 [package]
 name = "memorycardcloud-launcher"
-version = "0.1.11"
+version = "0.1.12"
 description = "A backup tool for game save folders"
 authors = ["Unrender"]
 edition = "2021"
