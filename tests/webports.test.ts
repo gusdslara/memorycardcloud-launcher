@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { WEB_PORTS } from "../src/lib/data/webPorts.ts";
+import { CURATED_WEB_PORTS, WEB_PORTS } from "../src/lib/data/webPorts.ts";
 import { WEB_PORT_DROP, WEB_PORT_NOT_REAL, WEB_PORT_PATCH } from "../src/lib/data/webPortFixes.ts";
 import { isPlayerMessage, resolveAgainst, sameOrigin, webPortTarget } from "../src/lib/webPortPlay.ts";
 
@@ -30,8 +30,14 @@ describe("Web ports: onde cada um abre", () => {
     }
   });
 
+  test("build com dados de jogo comercial não aparece no catálogo público", () => {
+    const restricted = CURATED_WEB_PORTS.filter((w) => w.restricted).map((w) => w.id);
+    assert.deepEqual(restricted.sort(), ["gow-coo-web", "sm64-web-native"]);
+    for (const id of restricted) assert.ok(!WEB_PORTS.some((w) => w.id === id), `${id} não pode ser anunciado`);
+  });
+
   test("port que precisa de cross-origin isolation abre em janela própria do app, não no iframe", () => {
-    const gow = WEB_PORTS.find((w) => w.id === "gow-coo-web");
+    const gow = CURATED_WEB_PORTS.find((w) => w.id === "gow-coo-web");
     assert.ok(gow?.crossOriginIsolated, "God of War precisa de COOP/COEP (WASM com threads)");
     const t = webPortTarget(gow!, "https://memorycard.cloud");
     assert.equal(t.inApp, true);

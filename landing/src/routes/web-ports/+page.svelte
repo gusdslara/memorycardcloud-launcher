@@ -130,7 +130,7 @@
   <title>Web Ports ({shownPorts.length}): jogue ports de clássicos no navegador | MemoryCard.cloud</title>
   <meta
     name="description"
-    content={`${shownPorts.length} ports, decompilações e recompilações de clássicos que rodam no navegador (WebAssembly e WebGL). Jogue na hora os hospedados no MemoryCard.cloud ou abra o site oficial de cada projeto.`}
+    content={`${shownPorts.length} ports, decompilações e recompilações de clássicos que rodam no navegador (WebAssembly e WebGL). Abra o site oficial de cada projeto e use a sua própria cópia do jogo quando ele pedir.`}
   />
 </svelte:head>
 
@@ -146,7 +146,7 @@
   <dl class="stats" aria-label="Resumo">
     <div><dt>No catálogo</dt><dd>{shownPorts.length}</dd></div>
     <div><dt>Prontos para jogar</dt><dd>{filterCounts.prontos}</dd></div>
-    <div><dt>Hospedados aqui</dt><dd>{filterCounts.aqui}</dd></div>
+    {#if hosted.length}<div><dt>Hospedados aqui</dt><dd>{filterCounts.aqui}</dd></div>{/if}
   </dl>
 </section>
 
@@ -190,7 +190,7 @@
     {/if}
   </label>
   <div class="segmented status" role="radiogroup" aria-label="Como abre">
-    {#each FILTERS as f (f.key)}
+    {#each FILTERS.filter((f) => f.key !== "aqui" || hosted.length) as f (f.key)}
       <button class="chip" role="radio" aria-checked={filter === f.key} onclick={() => (filter = f.key)}>
         {f.label} <span class="n">{filterCounts[f.key]}</span>
       </button>
@@ -216,8 +216,8 @@
   </div>
 
   <p class="count muted">
-    {filtered.length} {filtered.length === 1 ? "web port" : "web ports"}{consoleFilter !== "Todos" ? ` de ${consoleLabel(consoleFilter)}` : ""}. Os hospedados aqui e os prontos
-    para jogar aparecem primeiro.
+    {filtered.length} {filtered.length === 1 ? "web port" : "web ports"}{consoleFilter !== "Todos" ? ` de ${consoleLabel(consoleFilter)}` : ""}. Os prontos para jogar aparecem
+    primeiro.
   </p>
 
   {#if filtered.length === 0}

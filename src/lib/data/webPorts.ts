@@ -24,6 +24,11 @@ export interface WebPortItem {
   /** Se o port está hospedado nos nossos servidores (MemoryCard.cloud) */
   isHostedOnMCD?: boolean;
   /**
+   * Build com dados de um jogo comercial: não é oferecido ao público (o servidor responde 403) e por isso
+   * fica fora de WEB_PORTS. O MemoryCard não distribui jogos.
+   */
+  restricted?: boolean;
+  /**
    * Precisa de cross-origin isolation (WASM com threads / SharedArrayBuffer). Um iframe só consegue isso se o app
    * inteiro for isolado, então no app esses abrem numa janela própria do MemoryCard (não no navegador).
    */
@@ -58,13 +63,14 @@ export const CURATED_WEB_PORTS: WebPortItem[] = [
     webUrl: "https://github.com/snuri00/psp-web-recomp",
     hostedUrl: "/play/gow-coo/",
     isHostedOnMCD: true,
+    restricted: true,
     crossOriginIsolated: true,
     githubRepo: "snuri00/psp-web-recomp",
     nativeDifferential:
       "Execução recompilada de 25.391 funções PSP compiladas diretamente para C++, renderização WebGL2 em alta definição e saves locais no navegador.",
     coverUrl: "https://raw.githubusercontent.com/libretro-thumbnails/Sony_-_PlayStation_Portable/master/Named_Boxarts/God%20of%20War%20-%20Chains%20of%20Olympus%20(USA).png",
     readyToPlay: true,
-    requiredFilesNote: "Hospedado no MemoryCard.cloud (WASM + disco de dados pronto)",
+    requiredFilesNote: "Acesso restrito: usa os arquivos do jogo original",
     tags: ["Recompilação Estática", "PSP", "WASM 82MB", "60 FPS", "Hospedado no MemoryCard.cloud"],
   },
   {
@@ -79,13 +85,14 @@ export const CURATED_WEB_PORTS: WebPortItem[] = [
     webUrl: "https://github.com/sm64-port/sm64-port",
     hostedUrl: "/play/sm64/",
     isHostedOnMCD: true,
+    restricted: true,
     portId: "sm64-classic",
     githubRepo: "sm64-port/sm64-port",
     nativeDifferential:
       "Decompilação C pura de N64 rodando direto em WebAssembly com suporte a controles, widescreen e física idêntica ao original.",
     coverUrl: "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_64/master/Named_Boxarts/Super%20Mario%2064%20(USA).png",
     readyToPlay: true,
-    requiredFilesNote: "Hospedado no MemoryCard.cloud (pronto para jogar na hora)",
+    requiredFilesNote: "Acesso restrito: usa os arquivos do jogo original",
     tags: ["Decompilação C", "N64", "WASM 13MB", "Hospedado no MemoryCard.cloud"],
   },
   {
@@ -263,7 +270,7 @@ export const CURATED_WEB_PORTS: WebPortItem[] = [
 ];
 
 /**
- * Todos os ports de navegador: os escolhidos à mão primeiro, depois os achados por
+ * Todos os ports de navegador abertos ao público (os `restricted` ficam de fora): os escolhidos à mão primeiro, depois os achados por
  * scripts/catalog/build-web-ports.mjs (link conferido; sem repetir site nem projeto), com as correções de webPortFixes.ts.
  */
 export const WEB_PORTS: WebPortItem[] = (() => {
@@ -276,7 +283,7 @@ export const WEB_PORTS: WebPortItem[] = (() => {
   const urls = new Set(CURATED_WEB_PORTS.map((w) => norm(w.webUrl)));
   const ids = new Set(CURATED_WEB_PORTS.map((w) => w.id));
   const generated = applyWebPortFixes(GENERATED_WEB_PORTS);
-  return [...CURATED_WEB_PORTS, ...generated.filter((w) => !urls.has(norm(w.webUrl)) && !ids.has(w.id))];
+  return [...CURATED_WEB_PORTS.filter((w) => !w.restricted), ...generated.filter((w) => !urls.has(norm(w.webUrl)) && !ids.has(w.id))];
 })();
 
 /**

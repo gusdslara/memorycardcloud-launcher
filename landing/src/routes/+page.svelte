@@ -210,7 +210,7 @@
         <p class="eyebrow">Web Ports · {shownWebPorts.length} no catálogo, {webReady} prontos para jogar</p>
         <h2 id="web-title">Jogue no navegador, sem instalar</h2>
         <p class="muted head-sub">
-          Ports compilados para WebAssembly. Os marcados com Jogar agora rodam aqui no MemoryCard.cloud; os outros abrem no site oficial do projeto.
+          Ports compilados para WebAssembly. Cada um abre no site oficial do projeto; os que pedem o jogo original usam a sua própria cópia.
         </p>
       </div>
       <a class="btn btn-quiet" href="/web-ports/">Ver todos os web ports <ArrowRight size={18} aria-hidden="true" /></a>
@@ -344,7 +344,7 @@
   </details>
   <details>
     <summary>Vocês fornecem ROMs ou BIOS?</summary>
-    <p>Não. Obtenha suas ROMs, ISOs e BIOS de forma legal. O app encontra a ROM ou ISO na pasta que você indicar e termina a instalação.</p>
+    <p>Não. O MemoryCard não oferece nem envia ROMs, ISOs ou BIOS: traga a sua própria cópia, obtida de forma legal. O app encontra a ROM ou ISO na pasta que você indicar e termina a instalação.</p>
   </details>
   <details>
     <summary>O MemoryCard é dono dos ports e emuladores?</summary>

@@ -183,7 +183,7 @@
         </p>
         {#each needs.notes as n}<p class="fine">{n}</p>{/each}
         {#if req.instructions}<p class="muted">{req.instructions}</p>{/if}
-        <p class="fine">Obtenha suas ROMs e ISOs de forma legal: o MemoryCard não fornece arquivos de jogos.</p>
+        <p class="fine">Traga a sua própria cópia do jogo, obtida de forma legal: o MemoryCard não oferece nem envia ROMs ou ISOs.</p>
       </section>
 
       <section class="card card-lg stack-sm" aria-labelledby="app-title">

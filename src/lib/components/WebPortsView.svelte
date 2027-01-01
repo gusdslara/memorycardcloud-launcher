@@ -299,9 +299,8 @@
   </header>
 
   <p class="text-xs text-muted leading-relaxed">
-    Ports que rodam no navegador, sem instalar nada. Os hospedados pelo MemoryCard.cloud
-    (<Sparkles size={12} strokeWidth={2} class="inline -mt-0.5 text-action" aria-hidden="true" /><span class="sr-only">marcados com estrela</span>)
-    abrem aqui dentro do app, em tela cheia, sem abrir o navegador.
+    Ports que rodam no navegador, sem instalar nada. Cada um abre no site oficial do projeto; os que pedem o
+    jogo original usam a sua própria cópia.
   </p>
 
   <SearchInput bind:value={searchInput} placeholder="Buscar jogo, autor ou formato (.wad, .z64)…" ariaLabel="Buscar web ports" />
@@ -309,10 +308,12 @@
   <Segmented ariaLabel="Mostrar" class="max-w-full">
     <Chip active={mode === "all"} count={modeCounts.all} on:click={() => (mode = "all")}>Todos</Chip>
     <Chip active={mode === "ready"} count={modeCounts.ready} on:click={() => (mode = "ready")}>Prontos</Chip>
-    <Chip active={mode === "hosted"} count={modeCounts.hosted} on:click={() => (mode = "hosted")}>
-      <Sparkles size={14} strokeWidth={2} class="shrink-0" aria-hidden="true" />
-      No app
-    </Chip>
+    {#if modeCounts.hosted}
+      <Chip active={mode === "hosted"} count={modeCounts.hosted} on:click={() => (mode = "hosted")}>
+        <Sparkles size={14} strokeWidth={2} class="shrink-0" aria-hidden="true" />
+        No app
+      </Chip>
+    {/if}
   </Segmented>
 
   <!-- Consoles (contagem segue a busca e o filtro) -->

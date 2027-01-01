@@ -8,7 +8,8 @@ export const LEGAL_ROLE =
   "O MemoryCard apenas reúne, num só lugar, projetos e links que já são públicos no GitHub e em outros sites. Cada port, emulador e ferramenta pertence aos seus autores e segue a licença do próprio projeto.";
 
 /** Jogos: o usuário obtém os próprios arquivos de forma legal. */
-export const LEGAL_GAMES = "Obtenha suas ROMs, ISOs e BIOS de forma legal.";
+export const LEGAL_GAMES =
+  "O MemoryCard não oferece nem envia ROMs, ISOs ou BIOS: traga a sua própria cópia, obtida de forma legal.";
 
 /** Isenção de responsabilidade pelo uso. */
 export const LEGAL_LIABILITY =
